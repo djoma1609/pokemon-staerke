@@ -329,21 +329,31 @@ async function checkLaptop() {
     if (s) { const j = JSON.parse(await s.text()); laptop = { zuletzt: Date.parse(j.zuletzt) || 0, zustand: str(j.zustand, 20), hinweis: str(j.hinweis, 200) }; }
   } catch (e) {}
 }
-setInterval(() => { if (!document.hidden && auth.account && waitingIds().length) sync(); }, 60000);
+// Nachsehen: alle 20 s, solange eine Karte frisch unterwegs ist (unter 1 Stunde), sonst alle 2 Minuten.
+let tick = 0;
+setInterval(() => {
+  tick++;
+  if (document.hidden || !auth.account || syncing) return;
+  const ids = waitingIds(); if (!ids.length) return;
+  const fresh = ids.some((id) => Date.now() - (cards[id].geaendert || 0) < 3600e3);
+  if (fresh || tick % 6 === 0) sync();
+}, 20000);
 window.addEventListener("online", scheduleSync);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && auth.account) scheduleSync(); });
 
 /* ---------- Album ---------- */
 let sortBy = "neu";
 let authReady = false;
-function laptopText(nWait) {
+function laptopText(nWait, seit) {
+  // wie bei Verträge: Der Wächter am Laptop startet die Bewertung, sobald die Karte in OneDrive ankommt.
   if (!nWait) return "";
   const k = nWait === 1 ? "Deine Karte wartet" : "Deine " + nWait + " Karten warten";
   if (!auth.account) return k + " darauf, dass OneDrive verbunden wird.";
-  if (!laptop || !laptop.zuletzt) return k + " auf den Laptop. Er hat sich noch nicht gemeldet.";
-  if (Date.now() - laptop.zuletzt > 15 * 60000) return "Der Laptop schläft gerade. " + k + ", bis er wieder an ist.";
-  if (laptop.zustand === "fehler" || laptop.hinweis) return laptop.hinweis || "Am Laptop klemmt etwas. Sag Mama oder Papa Bescheid.";
-  return "Der Laptop schaut sich deine Karte an. Das dauert ein paar Minuten.";
+  const l = laptop || {}, alt = Date.now() - (l.zuletzt || 0);
+  if (l.zustand === "arbeitet" && alt < 45 * 60000) return "Der Laptop schaut sich deine Karte gerade an!";
+  if (l.hinweis && l.zuletzt > seit) return l.hinweis;
+  if (Date.now() - seit < 5 * 60000) return "Deine Karte ist unterwegs zum Laptop. Gleich geht es los!";
+  return "Der Laptop schläft gerade. " + k + ", bis er wieder an ist.";
 }
 function pendingTile(id, c) {
   const img = h("img", { alt: "" });
@@ -386,7 +396,8 @@ function renderAlbum() {
   $("#empty").hidden = nShown > 0;
   $("#emptyH").textContent = all.length ? "Keine Karte passt zur Suche" : "Dein Album ist noch leer";
   $("#emptyP").hidden = all.length > 0;
-  const lt = laptopText(waiting.filter(({ c }) => c.status === "wartet").length);
+  const wait = waiting.filter(({ c }) => c.status === "wartet");
+  const lt = laptopText(wait.length, Math.max(0, ...wait.map(({ c }) => c.geaendert || c.erstellt || 0)));
   $("#laptopBox").hidden = !lt; $("#laptopText").textContent = lt;
   $("#setupBox").hidden = !authReady || !!auth.account;
 }
@@ -479,7 +490,7 @@ function openPending(id) {
   fillSheet(
     h("div", { class: "hero" }, h("div", { class: "pic" }, img),
       h("div", {}, h("h2", { id: "dlgTitle", text: err ? "Das hat nicht geklappt" : "Deine Karte ist unterwegs!" }),
-        h("p", { class: "hint", text: err ? c.fehler : laptopText(1) }))),
+        h("p", { class: "hint", text: err ? c.fehler : laptopText(1, c.geaendert || c.erstellt || 0) }))),
     !err && h("p", { class: "hint", text: "Du musst nichts tun. Sobald der Laptop fertig ist, steht hier „NEU!“ und du kannst sie aufdecken." }),
     h("div", { class: "actions" }, retry, h("button", { class: "btn ghostbtn", type: "button", text: "Schließen", onclick: () => cardDlg.close() })),
     deleteBtn(id, c));

@@ -13,6 +13,6 @@ Projekt im claude-hub: `pokemon-karten-app` (Stufe: test). Einstieg: `STAND.md`.
 - Kinderfreundliche, kurze deutsche Texte in der Oberfläche; große Knöpfe.
 - Neue Fremdbibliotheken nur gebündelt in `vendor/` (keine CDNs außer Google Fonts), Version im README nennen.
 - Änderungen an `app.js` danach mit `node --check app.js` prüfen und die Seite lokal im Handy-Format ansehen.
-- Laptop-Skripte müssen unter Windows PowerShell 5.1 laufen (UTF-8 ohne BOM, kein `??`, kein `-AsHashtable`). Sie löschen nie etwas.
+- Laptop-Skripte müssen unter Windows PowerShell 5.1 laufen: `.ps1` als UTF-8 **mit** BOM speichern (sonst liest 5.1 Umlaute falsch), geschriebene JSON-Dateien UTF-8 ohne BOM, kein `??`, kein `-AsHashtable`. Sie löschen nie etwas.
 - Format zwischen Handy und Laptop: `eingang/<id>.json` → `ergebnisse/<id>.json` (Felder wie in `fromLaptop()` in `app.js` und `Normalisiere` in `bewerten.ps1`). Beide Seiten gemeinsam ändern.
 - `STAND.md` nach jedem größeren Schritt nachführen (Entscheidungen mit Datum und Grund).

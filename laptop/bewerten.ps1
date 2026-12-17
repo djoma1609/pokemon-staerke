@@ -1,10 +1,11 @@
-<#
+﻿<#
   Die Stärke der Pokémon – Bewertung auf dem Laptop.
 
   Das Handy legt Fotos in fotos/ und einen Auftrag in eingang/<id>.json ab (OneDrive-App-Ordner).
   Dieses Skript liest neue Aufträge, lässt Claude Code (mit dem eigenen Claude-Abo, ohne API-Schlüssel)
   die Karte erkennen und bewerten, sucht den Marktpreis
   und schreibt das Ergebnis nach ergebnisse/<id>.json. Die Sammlung (sammlung.json) schreibt nur das Handy.
+  Gestartet wird es vom Wächter (waechter.ps1), sobald ein Auftrag ankommt; man kann es auch von Hand starten.
 
   Regeln: nichts löschen (erledigte Aufträge wandern nach eingang/erledigt/), Protokoll führen,
   Tageslimit gegen ein ausgeschöpftes Abo-Kontingent, nie zwei Läufe gleichzeitig.
@@ -229,6 +230,7 @@ if ($Test) {
 if (-not $claude) { Log 'Claude Code nicht gefunden.'; SchreibStatus 'fehler' 'Am Laptop fehlt Claude Code.' $zaehler.anzahl; $mutex.ReleaseMutex(); exit 1 }
 
 $hinweis = ''
+if ($auftraege.Count -gt 0) { SchreibStatus 'arbeitet' '' $zaehler.anzahl }
 foreach ($datei in $auftraege) {
   if ($zaehler.anzahl -ge [int]$cfg.maxProTag) { $hinweis = 'Tageslimit erreicht – morgen geht es weiter.'; Log $hinweis; break }
   try { $auftrag = LiesJson $datei.FullName } catch { Log "Auftrag unlesbar, später erneut: $($datei.Name)"; continue }

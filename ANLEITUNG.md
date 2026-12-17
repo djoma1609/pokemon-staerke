@@ -3,13 +3,15 @@
 So arbeitet die App, genau wie bei Verträge:
 
 ```
-Handy (Web-App)  ──Fotos + Auftrag──▶  OneDrive  ◀──alle 5 Minuten──  Laptop (Claude Code)
+Handy (Web-App)  ──Fotos + Auftrag──▶  OneDrive  ──sofort──▶  Wächter am Laptop → Claude Code
        ▲                               App-Ordner                         bewertet, Preis
        └──────────── Ergebnis ◀────────────┘  ◀──────── Ergebnis ─────────┘
 ```
 
 - Das **Handy** fotografiert nur und zeigt das Album.
-- Der **Laptop** bewertet mit **Claude Code** über euer Claude-Abo. Es gibt **keinen API-Schlüssel** und keine Zusatzkosten pro Karte.
+- Am **Laptop** läuft ein unsichtbarer **Wächter**. Sobald ein Auftrag ankommt, startet er die Bewertung mit **Claude Code** über euer Claude-Abo. Es wird nicht im festen Takt geprüft.
+- Die Handy-App schaut alle 20 Sekunden nach, solange eine Karte frisch unterwegs ist, und zeigt das Ergebnis von selbst.
+- Es gibt **keinen API-Schlüssel** und keine Zusatzkosten pro Karte.
 - Ist der Laptop aus, warten die Karten. Die App zeigt dann „Der Laptop schläft gerade“.
 
 Einmal einzurichten sind vier Dinge: die Web-Adresse, die Microsoft-Registrierung für OneDrive, der Laptop und das Handy.
@@ -50,7 +52,7 @@ Voraussetzungen: Windows-Laptop mit OneDrive (gleiches Microsoft-Konto wie auf d
    powershell -NoProfile -ExecutionPolicy Bypass -File .\bewerten.ps1 -Test
    ```
    Es sollte den App-Ordner, Claude Code und die wartende Karte anzeigen.
-5. Die Aufgabe „alle 5 Minuten“ einrichten:
+5. Den Wächter einrichten (startet ab jetzt bei jeder Anmeldung am Laptop, ohne Fenster):
    ```
    powershell -NoProfile -ExecutionPolicy Bypass -File .\aufgabe-einrichten.ps1
    ```
