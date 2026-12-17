@@ -331,7 +331,12 @@ async function sync() {
   try {
     const blob = await driveDownload("sammlung.json");
     let remoteText = "";
-    if (blob) { remoteText = await blob.text(); try { merge(JSON.parse(remoteText)); } catch (e) {} }
+    if (blob) {
+      remoteText = await blob.text();
+      let remote;
+      try { remote = JSON.parse(remoteText); } catch (e) { throw new Error("sammlung.json in OneDrive ist unlesbar – nichts wird überschrieben"); }
+      merge(remote);
+    }
     let pend = lsGet(LS.pending, []);
     for (const p of pend.slice()) {
       const b = await idb.get(p.key).catch(() => null);
