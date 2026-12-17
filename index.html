@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Die Stärke der Pokémon</title>
+<meta name="theme-color" content="#141a4a">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="sky" id="sky" aria-hidden="true"></div>
+
+<header class="top">
+  <h1>Die Stärke der <span>Pokémon</span></h1>
+  <button class="chip" id="syncChip" type="button" aria-live="polite">Nur auf diesem Gerät</button>
+</header>
+
+<main class="wrap">
+  <section class="stats" aria-label="Meine Sammlung in Zahlen">
+    <div class="stat"><small>Karten</small><b id="stCount">0</b></div>
+    <div class="stat"><small>Wert</small><b id="stValue">0 €</b></div>
+    <div class="stat wide"><small>Meine Top-Karte</small><b id="stTop">Noch keine</b></div>
+  </section>
+
+  <section class="setup" id="setupBox" hidden>
+    <h2>Fast fertig!</h2>
+    <p>Hol kurz Mama oder Papa. Im Eltern-Bereich muss die App einmal eingerichtet werden.</p>
+    <button class="btn alt" type="button" id="setupBtn">Zum Eltern-Bereich</button>
+  </section>
+
+  <section class="album" aria-labelledby="albumH">
+    <h2 id="albumH">Mein Album</h2>
+    <input class="field" id="q" type="search" placeholder="Karte suchen …" aria-label="Karte suchen">
+    <div class="chips" role="group" aria-label="Sortieren">
+      <button class="chip on" type="button" data-sort="neu">Neueste</button>
+      <button class="chip" type="button" data-sort="wert">Wertvollste</button>
+      <button class="chip" type="button" data-sort="zustand">Bester Zustand</button>
+      <button class="chip" type="button" data-sort="name">A bis Z</button>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" hidden>
+      <div class="ghost" aria-hidden="true"></div>
+      <h3 id="emptyH">Dein Album ist noch leer</h3>
+      <p id="emptyP">Tippe unten auf den gelben Knopf und fotografiere deine erste Karte.</p>
+    </div>
+  </section>
+</main>
+
+<nav class="nav" aria-label="Hauptmenü">
+  <button type="button" id="navAlbum" class="navbtn on">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h7v8H4zm9 0h7v5h-7zM4 13h7v8H4zm9-3h7v11h-7z"/></svg>Album
+  </button>
+  <button type="button" id="navScan" class="scanbtn" aria-label="Neue Karte scannen">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3zm3 5.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z"/></svg>
+    <span>Scannen</span>
+  </button>
+  <button type="button" id="navParents" class="navbtn">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H5v12h14V10h-2V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3z"/></svg>Eltern
+  </button>
+</nav>
+
+<dialog id="scanDlg" aria-labelledby="scanH">
+  <div class="sheet">
+    <h2 id="scanH">Neue Karte scannen</h2>
+    <div id="stepPick">
+      <ul class="tips">
+        <li>Nimm die Karte aus der Hülle.</li>
+        <li>Lege sie auf einen dunklen Tisch.</li>
+        <li>Helles Licht, aber nichts darf spiegeln.</li>
+      </ul>
+      <div class="shots" id="shots"></div>
+      <div class="col" id="pickFront">
+        <label class="btn big"><input class="vh" type="file" id="camFront" accept="image/*" capture="environment"><span>Vorderseite fotografieren</span></label>
+        <label class="btn ghostbtn"><input class="vh" type="file" id="fileFront" accept="image/*"><span>Foto aus der Galerie</span></label>
+      </div>
+      <div class="col" id="pickNext" hidden>
+        <button class="btn big" type="button" id="goBtn">Los, bewerten!</button>
+        <label class="btn alt" id="backLabel"><input class="vh" type="file" id="camBack" accept="image/*" capture="environment"><span>Rückseite auch fotografieren</span></label>
+        <p class="hint" id="backHint">Mit der Rückseite wird die Zustands-Note genauer.</p>
+      </div>
+    </div>
+    <div id="stepBusy" hidden>
+      <div class="scanner"><img id="busyImg" alt=""><i></i></div>
+      <p class="busytext" id="busyText" aria-live="polite">Ich schaue mir die Karte an …</p>
+      <button class="btn ghostbtn" type="button" id="stopBtn">Abbrechen</button>
+    </div>
+    <p class="err" id="scanErr" hidden role="alert"></p>
+    <button class="btn ghostbtn" type="button" id="scanClose">Schließen</button>
+  </div>
+</dialog>
+
+<dialog id="cardDlg" aria-labelledby="dlgTitle"><div class="sheet" id="cardSheet"></div></dialog>
+
+<dialog id="parentDlg" aria-labelledby="parH">
+  <div class="sheet">
+    <h2 id="parH">Eltern-Bereich</h2>
+    <form id="gate" class="col">
+      <p>Nur für Erwachsene. Bitte rechnen:</p>
+      <label for="gateIn" id="gateQ" class="gateq"></label>
+      <input class="field" id="gateIn" inputmode="numeric" autocomplete="off">
+      <p class="err" id="gateErr" hidden role="alert">Das stimmt nicht ganz.</p>
+      <button class="btn" type="submit">Weiter</button>
+    </form>
+    <div id="parentBody" class="col" hidden>
+      <div class="box">
+        <h3>1. Claude-Schlüssel</h3>
+        <p class="hint">Der Anthropic-API-Schlüssel wird nur auf diesem Gerät gespeichert. Setzt in der Anthropic-Konsole ein monatliches Ausgabenlimit.</p>
+        <label for="keyIn">API-Schlüssel</label>
+        <input class="field" id="keyIn" type="password" autocomplete="off" placeholder="sk-ant-…">
+      </div>
+      <div class="box">
+        <h3>2. OneDrive</h3>
+        <p class="hint">Fotos und Sammlung landen in OneDrive unter Apps. Dafür braucht die App die Client-ID eurer Microsoft-App-Registrierung (siehe ANLEITUNG).</p>
+        <label for="clientIn">Microsoft Client-ID</label>
+        <input class="field" id="clientIn" autocomplete="off" placeholder="00000000-0000-0000-0000-000000000000">
+        <p class="hint">Redirect-URI für die Registrierung: <b id="redirectOut"></b></p>
+        <p id="odStatus" class="status"></p>
+        <div class="row">
+          <button class="btn alt" type="button" id="odLogin">Mit OneDrive verbinden</button>
+          <button class="btn alt" type="button" id="odSync" hidden>Jetzt sichern</button>
+          <button class="btn ghostbtn" type="button" id="odLogout" hidden>Abmelden</button>
+        </div>
+      </div>
+      <div class="box">
+        <h3>Sammlung</h3>
+        <a class="btn ghostbtn" id="csvLink" download="pokemon-sammlung.csv" href="#">Als Excel-Liste herunterladen</a>
+        <p class="hint" id="lastErr"></p>
+      </div>
+      <button class="btn" type="button" id="parSave">Speichern</button>
+    </div>
+    <button class="btn ghostbtn" type="button" id="parClose">Schließen</button>
+  </div>
+</dialog>
+
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script src="config.js"></script>
+<script src="vendor/msal-browser.min.js"></script>
+<script src="vendor/anthropic.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

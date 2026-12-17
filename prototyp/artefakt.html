@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Die Stärke der Pokémon</title>
+<meta name="claude:search" content="Eine Sammel-App für Pokémon-Karten auf Deutsch. Man fotografiert eine Karte, Claude erkennt sie, übersetzt den Kartentext, schätzt Zustand und Sammlerwert und legt sie in einer durchsuchbaren Sammlung ab. Kartenscanner, Kartensammlung, Wertschätzung und Zustandsbewertung für Sammelkarten, mit großen Knöpfen für Kinder.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&display=swap" rel="stylesheet">
+<style>
+/* Layout: ein Sammelalbum. Oben der Scanner als große Aktionsfläche, darunter die Sammlung als Kartenraster. */
+:root{
+  --bg:#eef2f8; --surface:#ffffff; --ink:#13203b; --muted:#5a6785; --line:#d5dcea;
+  --accent:#ffc21a; --accent-ink:#2b2100; --brand:#1f4fd8; --brand-ink:#ffffff;
+  --good:#17804a; --warn:#b06a00; --bad:#c2331f;
+  --display:"Baloo 2","Trebuchet MS",system-ui,sans-serif;
+  --body:"Nunito Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r:16px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1526; --surface:#18223a; --ink:#eef2fb; --muted:#a3b0cc; --line:#2c3a5c;
+    --accent:#ffc21a; --accent-ink:#2b2100; --brand:#7ea2ff; --brand-ink:#0b1430;
+    --good:#4fd08c; --warn:#ffb648; --bad:#ff8672; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1526; --surface:#18223a; --ink:#eef2fb; --muted:#a3b0cc; --line:#2c3a5c;
+  --accent:#ffc21a; --accent-ink:#2b2100; --brand:#7ea2ff; --brand-ink:#0b1430;
+  --good:#4fd08c; --warn:#ffb648; --bad:#ff8672; color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.45}
+h1,h2,h3{font-family:var(--display);line-height:1.1;margin:0;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+img{max-width:100%}
+.wrap{max-width:1040px;margin:0 auto;padding:16px 16px 56px;display:flex;flex-direction:column;gap:20px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.top h1{font-size:1.6rem;flex:1 1 auto;min-width:0}
+.top h1 span{color:var(--brand)}
+.totals{display:flex;gap:10px;flex-wrap:wrap}
+.tot{background:var(--bg);border-radius:12px;padding:6px 12px;font-weight:800;font-variant-numeric:tabular-nums}
+.tot small{display:block;font-weight:600;color:var(--muted);font-size:.72rem}
+
+.btn{border:0;border-radius:14px;padding:14px 20px;font-weight:800;cursor:pointer;background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 2px var(--line);display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;text-decoration:none}
+.btn.primary{background:var(--accent);color:var(--accent-ink);box-shadow:0 3px 0 #c99400}
+.btn.brand{background:var(--brand);color:var(--brand-ink);box-shadow:none}
+.btn.danger{color:var(--bad);box-shadow:inset 0 0 0 2px var(--bad)}
+.btn.small{padding:8px 14px;min-height:40px;border-radius:10px;font-size:.92rem}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.card:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+input[type=file]:focus-visible + span{outline:3px solid var(--brand);outline-offset:2px}
+
+.scan{background:var(--surface);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:14px;border:1px solid var(--line)}
+.scan h2{font-size:1.35rem}
+.scan p{margin:0;color:var(--muted);max-width:60ch}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.shots{display:flex;gap:12px;flex-wrap:wrap}
+.shot{width:120px;display:flex;flex-direction:column;gap:4px;font-size:.8rem;font-weight:800;color:var(--muted);text-align:center}
+.shot img{width:120px;height:168px;object-fit:cover;border-radius:10px;border:2px solid var(--line);background:var(--bg)}
+.status{font-weight:800;display:flex;align-items:center;gap:10px}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--accent);animation:pulse 1s infinite alternate}
+@keyframes pulse{to{transform:scale(1.5);opacity:.5}}
+@media (prefers-reduced-motion: reduce){.dot{animation:none}}
+.msg{border-radius:12px;padding:10px 14px;background:var(--bg);font-weight:600}
+.msg.err{color:var(--bad);box-shadow:inset 0 0 0 2px var(--bad)}
+
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tools h2{font-size:1.35rem;flex:1 1 160px}
+.field{border:2px solid var(--line);border-radius:12px;background:var(--surface);padding:10px 12px;min-height:46px;min-width:0}
+#q{flex:2 1 200px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px;display:flex;flex-direction:column;gap:6px;text-align:left;cursor:pointer;position:relative;min-width:0}
+.card img{width:100%;aspect-ratio:5/7;object-fit:cover;border-radius:10px;background:var(--bg)}
+.card b{font-family:var(--display);font-size:1.08rem;line-height:1.15;overflow-wrap:anywhere}
+.card .sub{color:var(--muted);font-size:.82rem;overflow-wrap:anywhere}
+.card .val{font-weight:800;font-variant-numeric:tabular-nums}
+.count{position:absolute;top:16px;right:16px;background:var(--ink);color:var(--bg);border-radius:999px;padding:2px 9px;font-weight:800;font-size:.85rem}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:800;border:2px solid currentColor;align-self:flex-start}
+.pill.good{color:var(--good)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)}
+.stars{color:var(--warn);letter-spacing:2px;font-size:1rem}
+.stars i{font-style:normal;color:var(--line)}
+.empty{background:var(--surface);border:2px dashed var(--line);border-radius:var(--r);padding:20px}
+.empty ol{margin:10px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:6px;max-width:60ch}
+
+dialog{border:0;border-radius:20px;padding:0;background:var(--surface);color:var(--ink);width:min(680px,calc(100vw - 24px));max-height:calc(100% - 24px)}
+dialog::backdrop{background:rgba(8,14,30,.6)}
+.sheet{padding:20px;display:flex;flex-direction:column;gap:16px}
+.sheet header{display:flex;gap:16px;flex-wrap:wrap}
+.sheet header img{width:150px;aspect-ratio:5/7;object-fit:cover;border-radius:12px;border:2px solid var(--line);background:var(--bg)}
+.sheet header > div{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:6px}
+.sheet h2{font-size:1.7rem;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:0}
+.facts div{background:var(--bg);border-radius:10px;padding:8px 10px;min-width:0}
+.facts dt{font-size:.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.facts dd{margin:0;font-weight:800;overflow-wrap:anywhere}
+.box{border:2px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.box h3{font-size:1.1rem}
+.big{font-family:var(--display);font-size:2rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.note{color:var(--muted);font-size:.88rem;margin:0}
+.meter{display:grid;grid-template-columns:110px 1fr 28px;gap:8px;align-items:center;font-size:.9rem;font-weight:600}
+.meter span:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:800}
+.bar{height:10px;border-radius:999px;background:var(--bg);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px;background:var(--brand)}
+.trans{white-space:pre-wrap;margin:0}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;font-weight:800;color:var(--muted);min-width:0}
+.form input{font-size:1rem;color:var(--ink);font-weight:600}
+.actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.stepper{display:flex;align-items:center;gap:10px;font-weight:800}
+.stepper output{min-width:2ch;text-align:center;font-variant-numeric:tabular-nums;font-size:1.2rem}
+</style>
+</head>
+<body>
+<claude-header class="top">
+  <h1>Die Stärke der <span>Pokémon</span></h1>
+  <div class="totals">
+    <div class="tot"><small>Karten</small><span id="totCount">0</span></div>
+    <div class="tot"><small>Geschätzter Wert</small><span id="totValue">0 €</span></div>
+  </div>
+</claude-header>
+
+<main class="wrap">
+  <section class="scan" aria-labelledby="scanH">
+    <h2 id="scanH">Neue Karte bewerten</h2>
+    <p id="scanHint">Lege die Karte ohne Hülle auf einen dunklen Tisch. Achte auf helles Licht ohne Spiegelung und fotografiere gerade von oben.</p>
+    <div class="row" id="pickRow">
+      <label class="btn primary"><input class="visually-hidden" type="file" id="camFront" accept="image/*" capture="environment"><span>Karte fotografieren</span></label>
+      <label class="btn"><input class="visually-hidden" type="file" id="fileFront" accept="image/jpeg,image/png,image/webp"><span>Foto auswählen</span></label>
+    </div>
+    <div id="shotArea" hidden>
+      <div class="shots" id="shots"></div>
+    </div>
+    <div class="row" id="goRow" hidden>
+      <button class="btn primary" id="goBtn" type="button">Karte bewerten</button>
+      <label class="btn" id="backLabel"><input class="visually-hidden" type="file" id="camBack" accept="image/*" capture="environment"><span>Rückseite dazu</span></label>
+      <button class="btn" id="cancelBtn" type="button">Abbrechen</button>
+    </div>
+    <div class="status" id="busy" hidden><span class="dot"></span><span>Claude schaut sich die Karte an. Das dauert bis zu einer Minute.</span><button class="btn small" id="stopBtn" type="button">Stopp</button></div>
+    <div class="msg err" id="scanErr" hidden role="alert"></div>
+  </section>
+
+  <section aria-labelledby="collH" style="display:flex;flex-direction:column;gap:14px">
+    <div class="tools">
+      <h2 id="collH">Meine Sammlung</h2>
+      <input class="field" id="q" type="search" placeholder="Suchen: Name, Set, Typ, Nummer" aria-label="Sammlung durchsuchen">
+      <select class="field" id="sort" aria-label="Sortieren">
+        <option value="neu">Neueste zuerst</option>
+        <option value="wert">Wertvollste zuerst</option>
+        <option value="zustand">Bester Zustand zuerst</option>
+        <option value="name">Name A bis Z</option>
+      </select>
+      <button class="btn small" id="copyBtn" type="button">Liste kopieren</button>
+    </div>
+    <div class="msg" id="storeMsg" hidden></div>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" hidden>
+      <h3>Noch keine Karten im Album</h3>
+      <ol>
+        <li>Tippe oben auf <b>Karte fotografieren</b>.</li>
+        <li>Claude erkennt die Karte, übersetzt sie und schätzt Zustand und Wert.</li>
+        <li>Prüfe das Ergebnis und speichere die Karte in deiner Sammlung.</li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlgTitle"><div class="sheet" id="sheet"></div></dialog>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c);
+  return e;
+}
+const eur = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
+const eur0 = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const money = (n) => (n >= 10 ? eur0 : eur).format(n);
+
+/* ---------- Bewertungslogik ---------- */
+const GRADES = [
+  { min: 10, label: "Mint (wie neu)", cls: "good", mult: 1 },
+  { min: 8, label: "Near Mint (fast wie neu)", cls: "good", mult: 0.95 },
+  { min: 7, label: "Excellent (sehr gut)", cls: "good", mult: 0.75 },
+  { min: 6, label: "Good (gut)", cls: "warn", mult: 0.6 },
+  { min: 5, label: "Light Played (leicht bespielt)", cls: "warn", mult: 0.45 },
+  { min: 3, label: "Played (bespielt)", cls: "bad", mult: 0.3 },
+  { min: 0, label: "Poor (stark beschädigt)", cls: "bad", mult: 0.15 },
+];
+const gradeOf = (note) => GRADES.find((g) => note >= g.min) || GRADES[GRADES.length - 1];
+function cardValue(c) {
+  if (typeof c.eigenerPreis === "number") return { lo: c.eigenerPreis, hi: c.eigenerPreis, own: true };
+  const m = gradeOf(c.zustand.note).mult;
+  return { lo: c.wert.von * m, hi: c.wert.bis * m, own: false };
+}
+const mid = (c) => { const v = cardValue(c); return (v.lo + v.hi) / 2; };
+function valueText(c) {
+  const v = cardValue(c);
+  if (v.own || Math.abs(v.hi - v.lo) < 0.01) return money(v.lo);
+  return money(v.lo) + " bis " + money(v.hi);
+}
+function starCount(c) { const m = mid(c); return m >= 100 ? 5 : m >= 20 ? 4 : m >= 5 ? 3 : m >= 1 ? 2 : 1; }
+function stars(c) {
+  const n = starCount(c);
+  const el = h("span", { class: "stars", "aria-label": n + " von 5 Sternen" });
+  el.append("★".repeat(n), h("i", { text: "★".repeat(5 - n) }));
+  return el;
+}
+
+/* ---------- Antwort von Claude prüfen ---------- */
+const str = (v, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : v == null ? "" : String(v).slice(0, max));
+const num = (v, lo, hi, dflt) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt; };
+const lvl = (v) => (["niedrig", "mittel", "hoch"].includes(v) ? v : "niedrig");
+function normalize(r) {
+  const z = r.zustand || {}, w = r.wert || {};
+  let von = num(w.von, 0, 1e6, 0), bis = num(w.bis, 0, 1e6, von);
+  if (bis < von) [von, bis] = [bis, von];
+  return {
+    name: str(r.name), nameDe: str(r.name_de) || str(r.name), sprache: str(r.sprache, 40),
+    set: str(r.set), nummer: str(r.nummer, 30), jahr: r.jahr ? num(r.jahr, 1996, 2100, null) : null,
+    seltenheit: str(r.seltenheit, 60), variante: str(r.variante, 60), typ: str(r.typ, 40),
+    kartenart: str(r.kartenart, 40), kp: r.kp ? num(r.kp, 0, 999, null) : null,
+    uebersetzung: str(r.uebersetzung, 1500),
+    zustand: {
+      note: Math.round(num(z.note, 1, 10, 5)), zentrierung: Math.round(num(z.zentrierung, 1, 10, 5)),
+      ecken: Math.round(num(z.ecken, 1, 10, 5)), kanten: Math.round(num(z.kanten, 1, 10, 5)),
+      oberflaeche: Math.round(num(z.oberflaeche, 1, 10, 5)), hinweis: str(z.hinweis, 400), fotoOk: z.foto_ok !== false,
+    },
+    wert: { von, bis, sicherheit: lvl(w.sicherheit), begruendung: str(w.begruendung, 400) },
+    erkennung: lvl(r.erkennung_sicherheit),
+  };
+}
+const PROMPT = `Du bist Experte für Pokémon-Sammelkarten (alle Sprachen). Bild 1 zeigt die Vorderseite einer Karte, Bild 2 (falls vorhanden) die Rückseite.
+Aufgaben:
+1. Erkenne die Karte genau: Name wie aufgedruckt, Set, Kartennummer (z. B. 045/198), Seltenheit, Variante (Normal, Holo, Reverse Holo, Full Art usw.), Sprache der Karte.
+2. Übersetze Fähigkeiten, Attacken und Kartentext knapp ins Deutsche. Ist die Karte schon deutsch, fasse den Text kurz zusammen.
+3. Bewerte den Zustand streng und ehrlich nur anhand dessen, was sichtbar ist: Zentrierung, Ecken, Kanten, Oberfläche, jeweils 1 (sehr schlecht) bis 10 (perfekt), dazu eine Gesamtnote 1 bis 10. Ohne Rückseitenfoto und bei unscharfen oder spiegelnden Fotos sei vorsichtig und setze foto_ok auf false.
+4. Schätze den üblichen Marktpreis in Euro für ein ungegradetes Exemplar in Near Mint (europäischer Markt, Cardmarket-Niveau) als Spanne. Wenn du die Karte oder den Preis nicht sicher kennst, wähle eine breite Spanne und sicherheit "niedrig". Erfinde keine Genauigkeit.
+Schreibe hinweis und begruendung in ein bis zwei kurzen deutschen Sätzen, die ein neunjähriges Kind versteht.
+Antworte nur mit einem JSON-Objekt in genau dieser Form:
+{"ist_karte":true,"name":"Charizard","name_de":"Glurak","sprache":"Englisch","set":"Obsidian Flames","nummer":"125/197","jahr":2023,"seltenheit":"Doppelselten","variante":"Holo","kartenart":"Pokémon","typ":"Feuer","kp":330,"uebersetzung":"Fähigkeit ...\\nAttacke ... 180 Schaden ...","zustand":{"note":8,"zentrierung":8,"ecken":7,"kanten":8,"oberflaeche":9,"hinweis":"...","foto_ok":true},"wert":{"von":4,"bis":7,"sicherheit":"mittel","begruendung":"..."},"erkennung_sicherheit":"hoch"}
+Ist auf dem Bild keine Pokémon-Karte, antworte nur mit {"ist_karte":false}.`;
+const ERR = {
+  not_granted: "Claude darf in dieser App noch nicht helfen. Lade die Seite neu und erlaube die Nutzung.",
+  sampling_disabled: "Claude ist für dieses Konto nicht verfügbar.",
+  images_unavailable: "In dieser Ansicht können keine Fotos an Claude geschickt werden. Öffne die App direkt in Claude.",
+  image_rejected: "Dieses Foto konnte nicht gelesen werden. Nimm bitte ein neues auf.",
+  rate_limited: "Gerade sind es zu viele Anfragen. Warte ein paar Minuten und versuche es noch einmal.",
+  session_expired: "Bitte melde dich neu bei Claude an.",
+  refused: "Claude konnte dieses Foto nicht bewerten. Versuche ein anderes Foto.",
+  invalid_json: "Die Antwort war unvollständig. Tippe noch einmal auf Karte bewerten.",
+};
+
+/* ---------- Fotos ---------- */
+async function loadImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return img;
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 5000); }
+}
+function draw(img, maxSide) {
+  const s = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+async function prepare(file) {
+  const img = await loadImage(file);
+  const big = draw(img, 1600);
+  const blob = await new Promise((res) => big.toBlob(res, "image/jpeg", 0.88));
+  if (!blob) throw new Error("no blob");
+  return { blob, thumb: draw(img, 300).toDataURL("image/jpeg", 0.7), preview: URL.createObjectURL(blob) };
+}
+const okThumb = (t) => typeof t === "string" && t.startsWith("data:image/jpeg;base64,");
+const okAsset = (id) => typeof id === "string" && /^[A-Za-z0-9._~-]+$/.test(id);
+function photoSrc(c, full) {
+  if (full && okAsset(c.fotoId)) return "/_blob/" + c.fotoId;
+  return okThumb(c.thumb) ? c.thumb : "";
+}
+
+/* ---------- Speicher: Claude-Datenbank, sonst nur dieses Gerät ---------- */
+const cards = new Map();
+let store = null;
+const LS = "staerke-der-pokemon-karten";
+function localStore() {
+  let data = {};
+  try { data = JSON.parse(localStorage.getItem(LS) || "{}"); } catch (e) {}
+  for (const [id, c] of Object.entries(data)) cards.set(id, c);
+  const flush = () => { try { localStorage.setItem(LS, JSON.stringify(Object.fromEntries(cards))); } catch (e) {} renderAll(); };
+  return {
+    newId: () => "k" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    async save(id, c) { cards.set(id, c); flush(); },
+    async remove(id) { cards.delete(id); flush(); },
+  };
+}
+async function initStore() {
+  const msg = $("#storeMsg");
+  const C = window.claude;
+  let db = null;
+  if (C) {
+    msg.textContent = "Sammlung wird geladen …"; msg.hidden = false;
+    try { db = await C.use("db"); } catch (e) { db = null; }
+  }
+  if (!db) {
+    store = localStore();
+    msg.textContent = "Die Sammlung wird gerade nur auf diesem Gerät gespeichert.";
+    msg.hidden = false; renderAll(); return;
+  }
+  const col = db.collection("cards");
+  const timer = setTimeout(() => { msg.textContent = "Die Sammlung ist noch nicht erreichbar. Sie erscheint, sobald die Verbindung steht."; msg.hidden = false; }, 10000);
+  col.onSnapshot((snap) => {
+    if (!snap.metadata.fromCache) { clearTimeout(timer); msg.hidden = true; }
+    cards.clear();
+    for (const d of snap.docs) { const v = d.data(); if (v && v.zustand && v.wert) cards.set(d.id, v); }
+    renderAll();
+  }, () => { clearTimeout(timer); msg.textContent = "Die Sammlung kann gerade nicht geladen werden. Öffne die Seite später noch einmal."; msg.hidden = false; });
+  store = {
+    newId: () => col.doc().id,
+    save: (id, c) => col.doc(id).set(c),
+    remove: (id) => col.doc(id).delete(),
+  };
+}
+
+/* ---------- Sammlung anzeigen ---------- */
+function renderAll() {
+  const q = $("#q").value.trim().toLowerCase(), sort = $("#sort").value;
+  let list = [...cards.entries()].map(([id, c]) => ({ id, c }));
+  let count = 0, total = 0;
+  for (const { c } of list) { const n = c.anzahl || 1; count += n; total += mid(c) * n; }
+  $("#totCount").textContent = String(count);
+  $("#totValue").textContent = "ca. " + eur0.format(total);
+  if (q) list = list.filter(({ c }) => [c.nameDe, c.name, c.set, c.nummer, c.typ, c.seltenheit, c.variante, c.sprache].join(" ").toLowerCase().includes(q));
+  const by = {
+    neu: (a, b) => (b.c.erstellt || 0) - (a.c.erstellt || 0),
+    wert: (a, b) => mid(b.c) - mid(a.c),
+    zustand: (a, b) => b.c.zustand.note - a.c.zustand.note,
+    name: (a, b) => (a.c.nameDe || "").localeCompare(b.c.nameDe || "", "de"),
+  };
+  list.sort(by[sort] || by.neu);
+  const grid = $("#grid");
+  grid.replaceChildren(...list.map(({ id, c }) => {
+    const g = gradeOf(c.zustand.note);
+    return h("button", { class: "card", type: "button", onclick: () => openDetail(id) },
+      h("img", { src: photoSrc(c, false), alt: "", loading: "lazy" }),
+      (c.anzahl || 1) > 1 && h("span", { class: "count", text: "×" + c.anzahl }),
+      h("b", { text: c.nameDe || "Unbekannte Karte" }),
+      h("span", { class: "sub", text: [c.set, c.nummer].filter(Boolean).join(" · ") }),
+      stars(c),
+      h("span", { class: "val", text: valueText(c) }),
+      h("span", { class: "pill " + g.cls, text: "Zustand " + c.zustand.note + "/10" }));
+  }));
+  const empty = $("#empty");
+  empty.hidden = list.length > 0 || !store;
+  empty.querySelector("h3").textContent = cards.size ? "Keine Karte passt zur Suche" : "Noch keine Karten im Album";
+  empty.querySelector("ol").hidden = cards.size > 0;
+}
+$("#q").addEventListener("input", renderAll);
+$("#sort").addEventListener("change", renderAll);
+$("#copyBtn").addEventListener("click", async (ev) => {
+  const esc = (v) => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const rows = [["Name", "Originalname", "Set", "Nummer", "Sprache", "Seltenheit", "Variante", "Zustand", "Wert von", "Wert bis", "Anzahl"]];
+  for (const c of cards.values()) { const v = cardValue(c); rows.push([c.nameDe, c.name, c.set, c.nummer, c.sprache, c.seltenheit, c.variante, c.zustand.note, v.lo.toFixed(2), v.hi.toFixed(2), c.anzahl || 1]); }
+  const btn = ev.currentTarget;
+  try { await navigator.clipboard.writeText(rows.map((r) => r.map(esc).join(";")).join("\n")); btn.textContent = "Kopiert"; }
+  catch (e) { btn.textContent = "Kopieren nicht möglich"; }
+  setTimeout(() => { btn.textContent = "Liste kopieren"; }, 2500);
+});
+
+/* ---------- Kartenblatt (Ergebnis und Detail) ---------- */
+const dlg = $("#dlg"), sheet = $("#sheet");
+function meter(label, n) {
+  const bar = h("span", { class: "bar" }, h("i", {})); bar.firstChild.style.width = n * 10 + "%";
+  return h("div", { class: "meter" }, h("span", { text: label }), bar, h("span", { text: String(n) }));
+}
+function fact(k, v) { return v ? h("div", {}, h("dt", { text: k }), h("dd", { text: String(v) })) : null; }
+function sheetBody(c, src) {
+  const g = gradeOf(c.zustand.note), v = cardValue(c);
+  const search = "https://www.cardmarket.com/de/Pokemon/Products/Search?searchString=" + encodeURIComponent([c.name, c.nummer.split("/")[0]].filter(Boolean).join(" "));
+  return [
+    h("header", {},
+      h("img", { src, alt: "Foto der Karte" }),
+      h("div", {},
+        h("h2", { id: "dlgTitle", text: c.nameDe || "Unbekannte Karte" }),
+        c.name && c.name !== c.nameDe && h("span", { class: "note", text: "Auf der Karte steht: " + c.name }),
+        stars(c),
+        c.erkennung !== "hoch" && h("span", { class: "pill warn", text: "Erkennung unsicher, bitte prüfen" }))),
+    h("dl", { class: "facts" },
+      fact("Set", c.set), fact("Nummer", c.nummer), fact("Jahr", c.jahr), fact("Sprache", c.sprache),
+      fact("Seltenheit", c.seltenheit), fact("Variante", c.variante), fact("Typ", c.typ || c.kartenart), fact("KP", c.kp)),
+    h("div", { class: "box" },
+      h("h3", { text: "Sammlerwert" }),
+      h("div", { class: "big", text: valueText(c) }),
+      v.own
+        ? h("p", { class: "note", text: "Das ist dein selbst eingetragener Preis." })
+        : h("p", { class: "note", text: "Schätzung von Claude, kein Live-Preis. Für fast neue Karten: " + money(c.wert.von) + " bis " + money(c.wert.bis) + ", angepasst an den Zustand. Sicherheit: " + c.wert.sicherheit + "." }),
+      c.wert.begruendung && h("p", { class: "note", text: c.wert.begruendung }),
+      h("a", { class: "btn small", href: search, target: "_blank", rel: "noopener", text: "Echten Preis bei Cardmarket nachsehen" })),
+    h("div", { class: "box" },
+      h("h3", { text: "Zustand" }),
+      h("div", { class: "row" }, h("span", { class: "big", text: c.zustand.note + "/10" }), h("span", { class: "pill " + g.cls, text: g.label })),
+      meter("Zentrierung", c.zustand.zentrierung), meter("Ecken", c.zustand.ecken),
+      meter("Kanten", c.zustand.kanten), meter("Oberfläche", c.zustand.oberflaeche),
+      c.zustand.hinweis && h("p", { class: "note", text: c.zustand.hinweis }),
+      h("p", { class: "note", text: (c.zustand.fotoOk ? "" : "Das Foto reicht für eine genaue Bewertung nicht ganz aus. ") + "Die Note kommt aus dem Foto und ersetzt kein echtes Grading." })),
+    c.uebersetzung && h("div", { class: "box" }, h("h3", { text: "Was auf der Karte steht" }), h("p", { class: "trans", text: c.uebersetzung })),
+  ];
+}
+function input(id, label, value, attrs) {
+  return h("label", { for: id }, label, h("input", Object.assign({ class: "field", id, value: value ?? "" }, attrs || {})));
+}
+function openResult(c, shots) {
+  const errBox = h("div", { class: "msg err", hidden: true, role: "alert" });
+  const saveBtn = h("button", { class: "btn primary", type: "button", text: "In die Sammlung legen" });
+  saveBtn.addEventListener("click", async () => {
+    saveBtn.disabled = true; saveBtn.textContent = "Wird gespeichert …";
+    c.nameDe = str($("#eName").value) || c.nameDe; c.set = str($("#eSet").value); c.nummer = str($("#eNum").value, 30);
+    c.anzahl = 1; c.erstellt = Date.now(); c.thumb = shots[0].thumb;
+    try {
+      const assets = window.claude ? await Promise.race([window.claude.use("assets"), new Promise((r) => setTimeout(() => r(null), 8000))]) : null;
+      if (assets) {
+        try { c.fotoId = (await assets.upload(shots[0].blob)).id; if (shots[1]) c.fotoRueckId = (await assets.upload(shots[1].blob)).id; } catch (e) {}
+      }
+      await store.save(store.newId(), c);
+      dlg.close(); resetScan();
+    } catch (e) {
+      errBox.textContent = e && e.code === "quota_exceeded" ? "Der Speicher ist voll. Lösche zuerst ältere Karten." : "Speichern hat nicht geklappt. Versuche es noch einmal.";
+      errBox.hidden = false; saveBtn.disabled = false; saveBtn.textContent = "In die Sammlung legen";
+    }
+  });
+  sheet.replaceChildren(...sheetBody(c, shots[0].preview),
+    h("div", { class: "box" }, h("h3", { text: "Stimmt alles? Du kannst es ändern." }),
+      h("div", { class: "form" }, input("eName", "Name", c.nameDe), input("eSet", "Set", c.set), input("eNum", "Nummer", c.nummer))),
+    errBox,
+    h("div", { class: "actions" }, h("button", { class: "btn", type: "button", text: "Nicht speichern", onclick: () => dlg.close() }), saveBtn));
+  dlg.showModal(); dlg.scrollTop = 0;
+}
+function openDetail(id) {
+  const orig = cards.get(id); if (!orig) return;
+  const c = JSON.parse(JSON.stringify(orig));
+  const out = h("output", { text: String(c.anzahl || 1) });
+  const errBox = h("div", { class: "msg err", hidden: true, role: "alert" });
+  const price = input("ePrice", "Eigener Preis in Euro (leer = Schätzung)", typeof c.eigenerPreis === "number" ? String(c.eigenerPreis).replace(".", ",") : "", { inputmode: "decimal", placeholder: "z. B. 4,50" });
+  const step = (d) => { c.anzahl = Math.max(1, Math.min(999, (c.anzahl || 1) + d)); out.textContent = String(c.anzahl); };
+  const fail = () => { errBox.textContent = "Das hat nicht geklappt. Versuche es noch einmal."; errBox.hidden = false; };
+  const save = async () => {
+    const raw = $("#ePrice").value.trim().replace(",", ".");
+    if (raw === "") delete c.eigenerPreis;
+    else { const n = Number(raw); if (!Number.isFinite(n) || n < 0) { errBox.textContent = "Der Preis muss eine Zahl sein, zum Beispiel 4,50."; errBox.hidden = false; return; } c.eigenerPreis = n; }
+    try { await store.save(id, c); dlg.close(); } catch (e) { fail(); }
+  };
+  const del = h("button", { class: "btn danger", type: "button", text: "Karte löschen" });
+  let armed = false;
+  del.addEventListener("click", async () => {
+    if (!armed) { armed = true; del.textContent = "Wirklich löschen?"; return; }
+    try { await store.remove(id); dlg.close(); } catch (e) { fail(); }
+  });
+  sheet.replaceChildren(...sheetBody(c, photoSrc(c, true)),
+    h("div", { class: "box" }, h("h3", { text: "Meine Angaben" }),
+      h("div", { class: "stepper" }, h("span", { text: "Anzahl" }),
+        h("button", { class: "btn small", type: "button", "aria-label": "Eine weniger", text: "−", onclick: () => step(-1) }), out,
+        h("button", { class: "btn small", type: "button", "aria-label": "Eine mehr", text: "+", onclick: () => step(1) })),
+      h("div", { class: "form" }, price)),
+    errBox,
+    h("div", { class: "actions" }, del, h("button", { class: "btn", type: "button", text: "Schließen", onclick: () => dlg.close() }),
+      h("button", { class: "btn primary", type: "button", text: "Speichern", onclick: save })));
+  const img = sheet.querySelector("header img");
+  img.addEventListener("error", () => { if (okThumb(c.thumb) && img.src !== c.thumb) img.src = c.thumb; }, { once: true });
+  dlg.showModal(); dlg.scrollTop = 0;
+}
+dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+
+/* ---------- Scannen ---------- */
+let shots = [], ctl = null;
+function showErr(t) { const e = $("#scanErr"); e.textContent = t || ""; e.hidden = !t; }
+function renderShots() {
+  $("#shots").replaceChildren(...shots.map((s, i) => h("div", { class: "shot" }, h("img", { src: s.preview, alt: "" }), i === 0 ? "Vorderseite" : "Rückseite")));
+  $("#shotArea").hidden = $("#goRow").hidden = shots.length === 0;
+  $("#pickRow").hidden = shots.length > 0;
+  $("#backLabel").hidden = shots.length > 1;
+}
+function resetScan() { shots = []; showErr(""); $("#busy").hidden = true; renderShots(); }
+async function addShot(input, index) {
+  const file = input.files && input.files[0]; input.value = "";
+  if (!file) return;
+  showErr("");
+  try { shots[index] = await prepare(file); renderShots(); }
+  catch (e) { showErr("Dieses Foto konnte nicht geöffnet werden. Nimm bitte ein neues auf oder wähle ein JPG oder PNG."); }
+}
+$("#camFront").addEventListener("change", (e) => addShot(e.target, 0));
+$("#fileFront").addEventListener("change", (e) => addShot(e.target, 0));
+$("#camBack").addEventListener("change", (e) => addShot(e.target, 1));
+$("#cancelBtn").addEventListener("click", resetScan);
+$("#stopBtn").addEventListener("click", () => ctl && ctl.abort());
+$("#goBtn").addEventListener("click", async () => {
+  if (!shots.length) return;
+  showErr(""); $("#goRow").hidden = true; $("#busy").hidden = false;
+  try {
+    const sample = window.claude ? await window.claude.use("sample") : null;
+    if (!sample) throw { code: "images_unavailable" };
+    ctl = new AbortController();
+    const r = await sample.json(PROMPT + (shots.length > 1 ? "" : "\nEs gibt nur ein Foto der Vorderseite."), { images: shots.map((s) => s.blob), signal: ctl.signal });
+    if (!r || typeof r !== "object" || r.ist_karte === false) { showErr("Auf dem Foto wurde keine Pokémon-Karte erkannt. Versuche es mit einem neuen Foto."); return; }
+    openResult(normalize(r), shots.slice());
+  } catch (e) {
+    if (!e || e.code !== "cancelled") showErr(ERR[e && e.code] || "Die Bewertung hat gerade nicht geklappt. Versuche es gleich noch einmal.");
+  } finally {
+    $("#busy").hidden = true; $("#goRow").hidden = shots.length === 0;
+  }
+});
+
+renderShots();
+initStore();
+</script>
+</body>
+</html>
