@@ -18,11 +18,12 @@ Einmal einzurichten sind vier Dinge: die Web-Adresse, die Microsoft-Registrierun
 
 Die Kamera im Handy-Browser braucht eine HTTPS-Adresse. Wie bei Verträge übernimmt das GitHub Pages:
 
-1. Auf github.com das Repository `pokemon-staerke` öffnen → **Settings** → **Pages**.
-2. Unter „Build and deployment“: Source **Deploy from a branch**, Branch **main**, Ordner **/ (root)**, **Save**.
-3. Nach ein bis zwei Minuten ist die App erreichbar unter `https://djoma1609.github.io/pokemon-staerke/`.
+1. Auf github.com das Repository `pokemon-staerke` öffnen → **Settings** → ganz unten „Danger Zone“ → **Change visibility** → **Make public** (wie bei Verträge).
+2. Links **Pages** öffnen.
+3. Unter „Build and deployment“: Source **Deploy from a branch**, Branch **main**, Ordner **/ (root)**, **Save**.
+4. Nach ein bis zwei Minuten ist die App erreichbar unter `https://djoma1609.github.io/pokemon-staerke/`.
 
-Wichtig: GitHub Pages geht bei einem **privaten** Repository nur mit einem kostenpflichtigen GitHub-Plan (z. B. Pro). Bei Verträge ist das Repository öffentlich. Für diese App gilt dasselbe: entweder öffentlich machen (es stehen keine Geheimnisse und keine Fotos drin) oder GitHub Pro.
+Das Repository ist öffentlich (wie Verträge), weil GitHub Pages sonst einen bezahlten Plan braucht. Deshalb gehören nie Schlüssel, Fotos oder Sammlungsdaten hinein (siehe CLAUDE.md).
 
 Hinweis: Alle Seiten unter `djoma1609.github.io` teilen sich den Browser-Speicher. Die Microsoft-Anmeldung dieser App liegt dort mit; sie darf nur den OneDrive-App-Ordner der App lesen und schreiben, nichts sonst.
 

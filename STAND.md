@@ -15,9 +15,9 @@ Letzte Aktualisierung: 17.12.2026
 1. Beratung (erledigt, 11.12.2026)
 2. Prototyp als Claude-Artefakt (erledigt, 11.12.2026)
 3. Eigenständige Handy-App mit OneDrive und Marktpreisen (gebaut, 11.12.2026)
-4. Repository `djoma1609/pokemon-staerke` (privat) mit App, Regeln und Einstellungen (erledigt, 17.12.2026)
+4. Repository `djoma1609/pokemon-staerke` mit App, Regeln und Einstellungen (erledigt, 17.12.2026)
 5. Umbau auf Laptop-Bewertung mit Claude Code, wie Verträge (erledigt, 17.12.2026)
-6. Veröffentlichen über GitHub Pages wie Verträge (offen: Repository öffentlich oder GitHub Pro)
+6. Veröffentlichen über GitHub Pages wie Verträge (entschieden: öffentlich; Umstellen offen)
 7. Microsoft-App-Registrierung, Laptop-Aufgabe einrichten (offen)
 8. Erster echter Test mit Karten (offen)
 
@@ -33,7 +33,8 @@ Letzte Aktualisierung: 17.12.2026
 | 11.12. | Preise: Cardmarket-Daten über Pokémon-TCG-API | Echte Preise | Nur KI-Schätzung |
 | 11.12. | Claude Opus 5.5, Ersatzmodell bei Ablehnung | Standardempfehlung | – (überholt 17.12.) |
 | 11.12. | Fantasie-Karten als Deko | Kindgerecht | Echte Pokémon-Bilder (Urheberrecht) |
-| 17.12. | Repository privat | Kein öffentlicher Verlauf, keine Mail-Prüfung nötig | Öffentlich |
+| 17.12. | ~~Repository privat~~ (überholt) | – | – |
+| 17.12. | Repository öffentlich wie Verträge | GitHub Pages ohne Bezahl-Plan; Verlauf vorher geprüft: keine Schlüssel, keine Fotos, keine Angaben zum Kind, nur Noreply-Mailadressen | GitHub Pro |
 | 17.12. | ~~Hosting über Cloudflare Pages~~ (überholt, siehe unten) | – | – |
 | 17.12. | Bewertung am Laptop mit Claude Code über das Claude-Abo, kein API-Schlüssel | Wunsch des Nutzers; läuft bei Verträge schon so; keine Kosten pro Karte, kein Schlüssel auf dem Kinderhandy | Claude-API im Browser |
 | 17.12. | Austausch Handy ↔ Laptop über Dateien im OneDrive-App-Ordner (`eingang/`, `ergebnisse/`, `laptop-status.json`); Aufgabe alle 5 Minuten | Kein Server nötig; Laptop darf aus sein, Karten warten | Eigener Server, Webhook |
@@ -50,7 +51,7 @@ Letzte Aktualisierung: 17.12.2026
 - Nicht getestet: Windows PowerShell 5.1, echtes Claude Code, echte Preis-API, echte Microsoft-Anmeldung, echtes Handy.
 
 ## 5. Nächste Schritte
-1. Entscheiden: Repository öffentlich machen (wie Verträge) oder GitHub Pro; dann GitHub Pages einschalten (ANLEITUNG.md, Schritt 1).
+1. Repository auf öffentlich stellen und GitHub Pages einschalten (ANLEITUNG.md, Schritt 1).
 2. Microsoft-App-Registrierung „Pokemon Staerke“ mit `https://djoma1609.github.io/pokemon-staerke/` als Umleitungs-URI.
 3. Laptop: `bewerten.ps1 -Test`, dann `aufgabe-einrichten.ps1`.
 4. Drei bis fünf Karten scannen und Erkennung, Note und Preis prüfen.
