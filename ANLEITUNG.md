@@ -1,65 +1,107 @@
 # Die Stärke der Pokémon – Einrichtung
 
-Die App besteht nur aus Dateien (kein Server). Sie braucht drei Dinge: einen Platz im Internet mit HTTPS, einen Claude-Schlüssel und eine Microsoft-App-Registrierung für OneDrive.
-Ohne OneDrive funktioniert sie auch: Dann liegen Fotos und Sammlung nur auf dem Handy.
+So arbeitet die App, genau wie bei Verträge:
 
-## 1. App ins Internet stellen (Cloudflare Pages)
+```
+Handy (Web-App)  ──Fotos + Auftrag──▶  OneDrive  ◀──alle 5 Minuten──  Laptop (Claude Code)
+       ▲                               App-Ordner                         bewertet, Preis
+       └──────────── Ergebnis ◀────────────┘  ◀──────── Ergebnis ─────────┘
+```
 
-Die App bekommt eine eigene Web-Adresse und läuft nicht unter `djoma1609.github.io`. Grund: Apps unter einer gemeinsamen Adresse teilen Browser-Speicher und Anmeldungen (siehe claude-hub, `learnings/patterns.md`).
+- Das **Handy** fotografiert nur und zeigt das Album.
+- Der **Laptop** bewertet mit **Claude Code** über euer Claude-Abo. Es gibt **keinen API-Schlüssel** und keine Zusatzkosten pro Karte.
+- Ist der Laptop aus, warten die Karten. Die App zeigt dann „Der Laptop schläft gerade“.
 
-1. Auf dash.cloudflare.com anmelden (kostenloses Konto genügt).
-2. **Workers & Pages** → **Erstellen** → Reiter **Pages** → **Mit Git verbinden**.
-3. GitHub verbinden und nur das Repository `pokemon-staerke` freigeben.
-4. Projektname `pokemon-staerke`, Produktionszweig `main`.
-5. Framework: **Keins**, Build-Befehl: leer lassen, Ausgabeverzeichnis: `/`.
-6. **Speichern und bereitstellen**.
+Einmal einzurichten sind vier Dinge: die Web-Adresse, die Microsoft-Registrierung für OneDrive, der Laptop und das Handy.
 
-Die Adresse ist danach `https://pokemon-staerke.pages.dev/` (falls der Name vergeben ist, zeigt Cloudflare die tatsächliche Adresse an). Jeder Push auf `main` veröffentlicht automatisch neu.
+## 1. App ins Internet stellen (GitHub Pages, wie Verträge)
 
-## 2. Claude-Schlüssel anlegen
+Die Kamera im Handy-Browser braucht eine HTTPS-Adresse. Wie bei Verträge übernimmt das GitHub Pages:
 
-1. In der Anthropic-Konsole (platform.claude.com) ein Konto anlegen und Guthaben aufladen.
-2. Einen API-Schlüssel erstellen (beginnt mit `sk-ant-`).
-3. Ein monatliches Ausgabenlimit setzen. Der Schlüssel liegt auf dem Handy des Kindes; das Limit begrenzt den Schaden, falls er in falsche Hände gerät.
+1. Auf github.com das Repository `pokemon-staerke` öffnen → **Settings** → **Pages**.
+2. Unter „Build and deployment“: Source **Deploy from a branch**, Branch **main**, Ordner **/ (root)**, **Save**.
+3. Nach ein bis zwei Minuten ist die App erreichbar unter `https://djoma1609.github.io/pokemon-staerke/`.
 
-Jede Bewertung kostet grob geschätzt wenige Cent (Modell: Claude Opus 5.5, einstellbar in `config.js`).
+Wichtig: GitHub Pages geht bei einem **privaten** Repository nur mit einem kostenpflichtigen GitHub-Plan (z. B. Pro). Bei Verträge ist das Repository öffentlich. Für diese App gilt dasselbe: entweder öffentlich machen (es stehen keine Geheimnisse und keine Fotos drin) oder GitHub Pro.
 
-## 3. Microsoft-App für OneDrive registrieren
+Hinweis: Alle Seiten unter `djoma1609.github.io` teilen sich den Browser-Speicher. Die Microsoft-Anmeldung dieser App liegt dort mit; sie darf nur den OneDrive-App-Ordner der App lesen und schreiben, nichts sonst.
 
-1. Im Microsoft Entra Admin Center (entra.microsoft.com) unter App-Registrierungen eine neue Registrierung anlegen.
-2. Unterstützte Kontotypen: eine Auswahl, die **persönliche Microsoft-Konten** einschließt.
-3. Plattform **Single-Page-Anwendung (SPA)** hinzufügen. Als Umleitungs-URI genau die Adresse eintragen, die die App im Eltern-Bereich unter „Redirect-URI" anzeigt.
-4. Unter API-Berechtigungen die delegierte Microsoft-Graph-Berechtigung **Files.ReadWrite.AppFolder** hinzufügen. Damit darf die App nur in ihren eigenen Ordner schreiben, nicht in das restliche OneDrive.
-5. Die **Anwendungs-ID (Client-ID)** kopieren.
+## 2. Microsoft-App für OneDrive registrieren
 
-Hinweis: Für die Registrierung verlangt Microsoft unter Umständen ein (kostenloses) Azure-Konto. Die Menüs ändern sich gelegentlich; die Begriffe oben sind die entscheidenden.
+1. Im Microsoft Entra Admin Center (entra.microsoft.com) unter **App-Registrierungen** → **Neue Registrierung**.
+2. Name: **Pokemon Staerke** (genau so; der Laptop sucht den OneDrive-Ordner unter diesem Namen).
+3. Unterstützte Kontotypen: eine Auswahl, die **persönliche Microsoft-Konten** einschließt.
+4. Plattform **Single-Page-Anwendung (SPA)** mit der Umleitungs-URI `https://djoma1609.github.io/pokemon-staerke/` (genau die Adresse, die die App im Eltern-Bereich unter „Redirect-URI“ anzeigt).
+5. Unter **API-Berechtigungen** die delegierte Microsoft-Graph-Berechtigung **Files.ReadWrite.AppFolder** hinzufügen. Damit darf die App nur in ihren eigenen Ordner, nicht ins restliche OneDrive.
+6. Die **Anwendungs-ID (Client-ID)** kopieren. Sie ist kein Geheimnis und darf auch in `config.js`.
 
-Bei einem Geschäfts- oder Schulkonto in `config.js` den Wert `msTenant` auf `"common"` stellen.
+Für die Registrierung verlangt Microsoft unter Umständen ein (kostenloses) Azure-Konto. Die Menüs ändern sich gelegentlich; die Begriffe oben sind die entscheidenden.
 
-## 4. App einrichten
+## 3. Laptop einrichten (einmal)
 
-1. Die Adresse auf dem Handy öffnen.
+Voraussetzungen: Windows-Laptop mit OneDrive (gleiches Microsoft-Konto wie auf dem Handy) und Claude Code.
+
+1. **Claude Code** installieren (falls noch nicht da, siehe code.claude.com) und einmal in PowerShell `claude` starten und mit eurem Claude-Konto anmelden. Danach mit `/exit` beenden.
+2. Den Ordner `laptop` aus dem Repository auf den Laptop kopieren, zum Beispiel nach `C:\Users\<du>\OneDrive\Claude Struktur\pokemon-karten-app\laptop`.
+3. Auf dem Handy einmal mit OneDrive verbinden (Schritt 4) und eine Karte scannen. Dadurch legt OneDrive den App-Ordner an: `OneDrive\Anwendungen\Pokemon Staerke` (auf Englisch `Apps\Pokemon Staerke`).
+4. In PowerShell im Ordner `laptop` prüfen:
+   ```
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\bewerten.ps1 -Test
+   ```
+   Es sollte den App-Ordner, Claude Code und die wartende Karte anzeigen.
+5. Die Aufgabe „alle 5 Minuten“ einrichten:
+   ```
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\aufgabe-einrichten.ps1
+   ```
+   Entfernen geht mit demselben Befehl und `-Entfernen`.
+
+Optional: `einstellungen.beispiel.json` nach `einstellungen.json` kopieren und anpassen:
+
+| Feld | Bedeutung |
+|---|---|
+| `appName` | Name des OneDrive-App-Ordners (= Name der Microsoft-Registrierung) |
+| `appOrdner` | Voller Pfad, falls der Ordner nicht automatisch gefunden wird |
+| `claudeBefehl` | Pfad zu Claude Code, falls `claude` nicht gefunden wird |
+| `modell` | Leer = Standardmodell von Claude Code |
+| `maxProTag` | Höchstens so viele Bewertungen pro Tag (schont das Abo-Kontingent) |
+
+Protokoll: `%LOCALAPPDATA%\pokemon-staerke\protokoll.txt`. Das Skript löscht nie etwas: erledigte Aufträge wandern nach `eingang\erledigt\`.
+
+## 4. Handy einrichten
+
+1. `https://djoma1609.github.io/pokemon-staerke/` auf dem Handy öffnen.
 2. Unten auf **Eltern** tippen und die Rechenaufgabe lösen.
-3. Claude-Schlüssel und Client-ID eintragen, **Speichern**.
-4. **Mit OneDrive verbinden** und mit dem Microsoft-Konto anmelden.
-5. Zum Startbildschirm hinzufügen (im Browser-Menü „Zum Home-Bildschirm" bzw. „App installieren"). Dann startet die App wie eine normale App.
+3. Client-ID eintragen, **Speichern**, dann **Mit OneDrive verbinden** und mit dem Microsoft-Konto anmelden.
+4. Zum Startbildschirm hinzufügen (iPhone: Teilen → „Zum Home-Bildschirm“; Android: Menü → „App installieren“).
 
 ## Wo liegen die Daten?
 
-In OneDrive unter **Apps / (Name eurer App-Registrierung)**:
+In OneDrive unter **Anwendungen / Pokemon Staerke**:
 
-- `fotos/` – alle Kartenfotos, benannt nach Karte und Nummer, z. B. `Glurak_ex_125_197_…_vorne.jpg`
+- `fotos/` – alle Kartenfotos; nach der Bewertung benannt nach Karte und Nummer, z. B. `Glurak_ex_125_197_…_vorne.jpg`
+- `eingang/` – Aufträge vom Handy an den Laptop (`erledigt/` = abgearbeitet)
+- `ergebnisse/` – Bewertungen vom Laptop an das Handy
+- `laptop-status.json` – wann der Laptop zuletzt nachgeschaut hat
 - `sammlung.csv` – die Sammlung als Liste, lässt sich direkt in Excel öffnen
-- `sammlung.json` – die Sammlung für die App (nicht von Hand ändern)
-
-Die App speichert zuerst auf dem Handy und gleicht dann mit OneDrive ab. Ohne Internet sichert sie später nach. Auf einem zweiten Gerät erscheint die Sammlung nach dem Verbinden mit OneDrive.
+- `sammlung.json` – die Sammlung für die App (nicht von Hand ändern; schreibt nur das Handy)
 
 ## Woher kommen die Bewertungen?
 
-- **Erkennung, Übersetzung, Zustand:** Claude wertet die Fotos aus. Die Zustands-Note ist eine Einschätzung aus dem Foto, kein professionelles Grading.
-- **Wert:** Die App sucht den Cardmarket-Preis über die freie Pokémon-TCG-API (api.pokemontcg.io) und rechnet ihn je nach Zustand herunter. Findet sie nichts (z. B. bei japanischen Karten), zeigt sie eine gekennzeichnete Schätzung von Claude. Die Preise gelten für die englische Ausgabe; deutsche Karten können etwas abweichen.
-- Im Kartenblatt lässt sich jederzeit ein eigener Preis eintragen.
+- **Erkennung, Übersetzung, Zustand:** Claude Code schaut sich die Fotos am Laptop an. Die Zustands-Note ist eine Einschätzung aus dem Foto, kein professionelles Grading.
+- **Wert:** Der Laptop sucht den Cardmarket-Preis über die freie Pokémon-TCG-API (api.pokemontcg.io) und die App rechnet ihn je nach Zustand herunter. Findet er nichts (z. B. bei japanischen Karten), zeigt die App eine gekennzeichnete Schätzung von Claude. Die Preise gelten für die englische Ausgabe; deutsche Karten können etwas abweichen.
+- Im Kartenblatt lassen sich Name, Set, Nummer und ein eigener Preis jederzeit ändern.
+
+## Wenn etwas hakt
+
+| Die App zeigt … | Was tun |
+|---|---|
+| „Fast fertig!“ | OneDrive ist nicht verbunden → Eltern-Bereich |
+| „Er hat sich noch nicht gemeldet“ | Laptop-Schritte 3–5 prüfen, `bewerten.ps1 -Test` ausführen |
+| „Der Laptop schläft gerade“ | Laptop einschalten und anmelden; OneDrive muss laufen |
+| „Am Laptop fehlt Claude Code“ / Anmeldung | Am Laptop `claude` starten und neu anmelden |
+| „Tageslimit erreicht“ | Morgen geht es weiter, oder `maxProTag` erhöhen |
+| Karte mit „Hat nicht geklappt“ | Antippen → „Noch mal versuchen“ oder neu fotografieren |
 
 ## Rechtliches
 
-Für die private Nutzung in der Familie gedacht. Pokémon ist eine Marke von Nintendo / The Pokémon Company; die App nicht öffentlich anbieten.
+Für die private Nutzung in der Familie gedacht. Pokémon ist eine Marke von Nintendo / The Pokémon Company; die App nicht öffentlich bewerben.

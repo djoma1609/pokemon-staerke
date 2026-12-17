@@ -1,9 +1,10 @@
 "use strict";
 /* Die Stärke der Pokémon – eigenständige Web-App.
-   Daten liegen zuerst auf dem Gerät (localStorage + IndexedDB) und werden mit dem OneDrive-App-Ordner abgeglichen. */
+   Daten liegen zuerst auf dem Gerät (localStorage + IndexedDB) und werden mit dem OneDrive-App-Ordner abgeglichen.
+   Bewertet wird am Laptop (laptop/bewerten.ps1 mit Claude Code), nicht im Browser. */
 
-const CFG = Object.assign({ msClientId: "", msTenant: "consumers", model: "claude-opus-5-5" }, window.APP_CONFIG || {});
-const LS = { cards: "sdp.cards", deleted: "sdp.deleted", dirty: "sdp.dirty", pending: "sdp.pending", pendDel: "sdp.pendDel", key: "sdp.apiKey", client: "sdp.msClientId", err: "sdp.lastErr" };
+const CFG = Object.assign({ msClientId: "", msTenant: "consumers" }, window.APP_CONFIG || {});
+const LS = { cards: "sdp.cards", deleted: "sdp.deleted", dirty: "sdp.dirty", pending: "sdp.pending", pendDel: "sdp.pendDel", client: "sdp.msClientId", err: "sdp.lastErr" };
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const $ = (s) => document.querySelector(s);
@@ -83,92 +84,37 @@ function stars(c) {
   return h("span", { class: "stars", role: "img", "aria-label": n + " von 5 Sternen" }, "★".repeat(n), h("i", { text: "★".repeat(5 - n) }));
 }
 
-/* ---------- Claude ---------- */
+/* ---------- Ergebnis vom Laptop ----------
+   Das Handy bewertet nicht selbst. Es legt Fotos und einen Auftrag in OneDrive ab (eingang/<id>.json),
+   der Laptop bewertet mit Claude Code und schreibt ergebnisse/<id>.json zurück. */
 const LEVEL = ["niedrig", "mittel", "hoch"];
-const S = { type: "string" }, I = { type: "integer" }, N = { type: "number" }, B = { type: "boolean" };
-const obj = (properties) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
-const SCHEMA = obj({
-  ist_karte: B, name: S, name_de: S, name_en: S, sprache: S, set: S, set_en: S, nummer: S, jahr: I,
-  seltenheit: S, variante: S, kartenart: S, typ: S, kp: I, uebersetzung: S,
-  zustand: obj({ note: I, zentrierung: I, ecken: I, kanten: I, oberflaeche: I, hinweis: S, foto_ok: B }),
-  wert: obj({ von: N, bis: N, sicherheit: { type: "string", enum: LEVEL }, begruendung: S }),
-  erkennung_sicherheit: { type: "string", enum: LEVEL },
-});
-const PROMPT = `Du bist Experte für Pokémon-Sammelkarten (alle Sprachen). Bild 1 zeigt die Vorderseite einer Karte, Bild 2 (falls vorhanden) die Rückseite.
-Aufgaben:
-1. Erkenne die Karte genau. name = Name wie aufgedruckt, name_de = deutscher Kartenname, name_en = englischer Kartenname. set = Set wie es zur Kartensprache gehört, set_en = englischer Name des Sets. nummer = Kartennummer wie aufgedruckt (z. B. 045/198). seltenheit und variante (Normal, Holo, Reverse Holo, Full Art usw.) auf Deutsch. sprache = Sprache der Karte auf Deutsch. Unbekanntes: leerer Text oder 0.
-2. uebersetzung: Übersetze Fähigkeiten, Attacken und Kartentext knapp ins Deutsche, eine Zeile pro Attacke. Ist die Karte schon deutsch, fasse den Text kurz zusammen.
-3. zustand: Bewerte streng und ehrlich nur, was sichtbar ist: zentrierung, ecken, kanten, oberflaeche jeweils 1 (sehr schlecht) bis 10 (perfekt), dazu die Gesamtnote note von 1 bis 10. Ohne Rückseitenfoto und bei unscharfen oder spiegelnden Fotos sei vorsichtig und setze foto_ok auf false.
-4. wert: Üblicher Marktpreis in Euro für ein ungegradetes Exemplar in Near Mint (europäischer Markt, Cardmarket-Niveau) als Spanne von/bis. Wenn du Karte oder Preis nicht sicher kennst, wähle eine breite Spanne und sicherheit "niedrig". Erfinde keine Genauigkeit.
-Schreibe zustand.hinweis und wert.begruendung in ein bis zwei kurzen deutschen Sätzen, die ein neunjähriges Kind versteht.
-Ist auf dem Bild keine Pokémon-Karte, setze ist_karte auf false und fülle den Rest mit leeren Werten.
-Antworte nur mit einem JSON-Objekt mit genau diesen Feldern: ist_karte, name, name_de, name_en, sprache, set, set_en, nummer, jahr, seltenheit, variante, kartenart, typ, kp, uebersetzung, zustand{note, zentrierung, ecken, kanten, oberflaeche, hinweis, foto_ok}, wert{von, bis, sicherheit, begruendung}, erkennung_sicherheit (niedrig, mittel oder hoch).`;
-
-const toB64 = (blob) => new Promise((res, rej) => {
-  const fr = new FileReader();
-  fr.onload = () => res(String(fr.result).split(",")[1]); fr.onerror = () => rej(fr.error); fr.readAsDataURL(blob);
-});
-function parseJson(text) {
-  try { return JSON.parse(text); } catch (e) {}
-  const a = text.indexOf("{"), b = text.lastIndexOf("}");
-  if (a < 0 || b <= a) throw { code: "badjson" };
-  try { return JSON.parse(text.slice(a, b + 1)); } catch (e) { throw { code: "badjson" }; }
-}
-async function analyze(blobs, signal) {
-  const key = lsGet(LS.key, "");
-  if (!key) throw { code: "nokey" };
-  const { Anthropic } = AnthropicSDK;
-  const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true, maxRetries: 1 });
-  const content = [];
-  for (const b of blobs) content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: await toB64(b) } });
-  content.push({ type: "text", text: PROMPT + (blobs.length > 1 ? "" : "\nEs gibt nur ein Foto der Vorderseite.") });
-  const base = { model: CFG.model, max_tokens: 16000, messages: [{ role: "user", content }] };
-  let msg;
-  try {
-    // Strukturierte Ausgabe plus serverseitiger Ersatz, falls das Modell eine Anfrage ablehnt.
-    msg = await client.beta.messages.create({
-      ...base,
-      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
-      betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
-    }, { signal });
-  } catch (e) {
-    if (!(e instanceof Anthropic.BadRequestError)) throw e;
-    noteErr("Claude (erster Versuch)", e);
-    msg = await client.messages.create(base, { signal });
-  }
-  if (msg.stop_reason === "refusal") throw { code: "refusal" };
-  const text = msg.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-  return parseJson(text);
-}
-function claudeErrText(e) {
-  const A = AnthropicSDK.Anthropic;
-  if (e && e.code === "nokey") return "Der Claude-Schlüssel fehlt noch. Bitte hol Mama oder Papa für den Eltern-Bereich.";
-  if (e && e.code === "refusal") return "Dieses Foto konnte nicht bewertet werden. Versuch es mit einem anderen Foto.";
-  if (e && e.code === "badjson") return "Die Antwort war unvollständig. Tippe noch einmal auf Bewerten.";
-  if (e instanceof A.AuthenticationError || e instanceof A.PermissionDeniedError) return "Der Claude-Schlüssel stimmt nicht. Bitte im Eltern-Bereich prüfen.";
-  if (e instanceof A.RateLimitError) return "Gerade sind es zu viele Anfragen. Warte kurz und versuch es noch einmal.";
-  if (e instanceof A.BadRequestError) return "Claude hat die Anfrage abgelehnt. Die Eltern finden den Grund im Eltern-Bereich.";
-  if (e instanceof A.APIConnectionError) return "Keine Verbindung zum Internet. Prüfe das WLAN und versuch es noch einmal.";
-  return "Das hat gerade nicht geklappt. Versuch es gleich noch einmal.";
-}
 const str = (v, max = 120) => (v == null ? "" : String(v).trim().slice(0, max));
 const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const lvl = (v) => (LEVEL.includes(v) ? v : "niedrig");
-function normalize(r) {
-  const z = r.zustand || {}, w = r.wert || {};
+const isDone = (c) => !!(c && c.zustand && c.wert);
+const photoPath = (v) => { const t = str(v, 200); return /^fotos\/[A-Za-z0-9_.-]+\.jpg$/.test(t) ? t : ""; };
+function fromLaptop(k) {
+  if (!k || typeof k !== "object") return null;
+  const z = k.zustand || {}, w = k.wert || {};
   let von = num(w.von, 0, 1e6, 0), bis = num(w.bis, 0, 1e6, von);
   if (bis < von) [von, bis] = [bis, von];
-  const g = (k) => Math.round(num(z[k], 1, 10, 5));
-  return {
-    name: str(r.name), nameDe: str(r.name_de) || str(r.name), nameEn: str(r.name_en) || str(r.name),
-    sprache: str(r.sprache, 40), set: str(r.set), setEn: str(r.set_en) || str(r.set), nummer: str(r.nummer, 30),
-    jahr: num(r.jahr, 0, 2100, 0) >= 1996 ? Math.round(Number(r.jahr)) : 0,
-    seltenheit: str(r.seltenheit, 60), variante: str(r.variante, 60), kartenart: str(r.kartenart, 40), typ: str(r.typ, 40),
-    kp: Math.round(num(r.kp, 0, 999, 0)), uebersetzung: str(r.uebersetzung, 1500),
-    zustand: { note: g("note"), zentrierung: g("zentrierung"), ecken: g("ecken"), kanten: g("kanten"), oberflaeche: g("oberflaeche"), hinweis: str(z.hinweis, 400), fotoOk: z.foto_ok !== false },
+  const g = (x) => Math.round(num(z[x], 1, 10, 5));
+  const c = {
+    name: str(k.name), nameDe: str(k.nameDe) || str(k.name), nameEn: str(k.nameEn) || str(k.name),
+    sprache: str(k.sprache, 40), set: str(k.set), setEn: str(k.setEn) || str(k.set), nummer: str(k.nummer, 30),
+    jahr: num(k.jahr, 0, 2100, 0) >= 1996 ? Math.round(Number(k.jahr)) : 0,
+    seltenheit: str(k.seltenheit, 60), variante: str(k.variante, 60), kartenart: str(k.kartenart, 40), typ: str(k.typ, 40),
+    kp: Math.round(num(k.kp, 0, 999, 0)), uebersetzung: str(k.uebersetzung, 1500),
+    zustand: { note: g("note"), zentrierung: g("zentrierung"), ecken: g("ecken"), kanten: g("kanten"), oberflaeche: g("oberflaeche"), hinweis: str(z.hinweis, 400), fotoOk: z.fotoOk !== false },
     wert: { von, bis, sicherheit: lvl(w.sicherheit), begruendung: str(w.begruendung, 400) },
-    erkennung: lvl(r.erkennung_sicherheit),
+    erkennung: lvl(k.erkennung),
   };
+  const m = k.markt;
+  if (m && Number(m.von) > 0) {
+    const mv = num(m.von, 0, 1e6, 0), mb = num(m.bis, mv, 1e6, mv);
+    c.markt = { von: mv, bis: mb, stand: str(m.stand, 20), url: typeof m.url === "string" && m.url.startsWith("https://") ? m.url : "", set: str(m.set) };
+  }
+  return c;
 }
 
 /* ---------- Marktpreis (Cardmarket-Daten über die Pokémon-TCG-API) ---------- */
@@ -296,7 +242,7 @@ function merge(remote) {
   const rc = remote.cards || {}, rd = remote.deleted || {};
   for (const [id, ts] of Object.entries(rd)) if (!(deleted[id] >= ts)) deleted[id] = ts;
   for (const [id, c] of Object.entries(rc)) {
-    if (!c || !c.zustand || !c.wert) continue;
+    if (!c || typeof c !== "object" || (!isDone(c) && c.status !== "wartet" && c.status !== "fehler")) continue;
     const mine = cards[id];
     if (!mine || (c.geaendert || 0) > (mine.geaendert || 0)) cards[id] = c;
   }
@@ -305,7 +251,7 @@ function merge(remote) {
 function csv() {
   const esc = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
   const rows = [["Name", "Originalname", "Set", "Nummer", "Sprache", "Seltenheit", "Variante", "Zustand", "Wert von (EUR)", "Wert bis (EUR)", "Preisquelle", "Anzahl", "Foto"]];
-  for (const c of Object.values(cards)) {
+  for (const c of Object.values(cards).filter(isDone)) {
     const v = cardValue(c);
     rows.push([c.nameDe, c.name, c.set, c.nummer, c.sprache, c.seltenheit, c.variante, c.zustand.note, v.lo.toFixed(2).replace(".", ","), v.hi.toFixed(2).replace(".", ","), { eigen: "eigener Preis", markt: "Cardmarket", schaetzung: "Schätzung" }[v.src], c.anzahl || 1, c.dateiV || ""]);
   }
@@ -340,12 +286,13 @@ async function sync() {
     let pend = lsGet(LS.pending, []);
     for (const p of pend.slice()) {
       const b = await idb.get(p.key).catch(() => null);
-      if (b) await driveUpload(p.name, b, "image/jpeg");
+      if (b) await driveUpload(p.name, b, p.type || "image/jpeg");
       pend = pend.filter((x) => x.key !== p.key); lsSet(LS.pending, pend);
       idb.del(p.key).catch(() => {});
     }
     let dels = lsGet(LS.pendDel, []);
     for (const name of dels.slice()) { await driveDelete(name); dels = dels.filter((x) => x !== name); lsSet(LS.pendDel, dels); }
+    await checkLaptop();
     const text = JSON.stringify({ version: 1, cards, deleted });
     if (text !== remoteText) {
       await driveUpload("sammlung.json", text, "application/json");
@@ -356,13 +303,61 @@ async function sync() {
     noteErr("OneDrive", e); setSync(auth.needLogin ? "login" : "fehler");
   } finally { syncing = false; }
 }
+let laptop = null; // letzter Stand aus laptop-status.json
+const waitingIds = () => Object.keys(cards).filter((id) => cards[id].status === "wartet");
+async function checkLaptop() {
+  const pend = lsGet(LS.pending, []);
+  const ids = waitingIds().filter((id) => !pend.some((p) => p.key === "m:" + id));
+  if (!ids.length) return;
+  for (const id of ids) {
+    const blob = await driveDownload("ergebnisse/" + id + ".json");
+    if (!blob) continue;
+    let r; try { r = JSON.parse(await blob.text()); } catch (e) { continue; }
+    const c = cards[id];
+    if (!r || !c || Number(r.versuch) !== (c.versuch || 1)) continue;
+    const k = r.status === "fertig" ? fromLaptop(r.karte) : null;
+    if (k) {
+      k.dateiV = photoPath(r.karte.dateiV) || c.dateiV; k.dateiH = photoPath(r.karte.dateiH) || c.dateiH;
+      if (!k.dateiH) delete k.dateiH;
+      cards[id] = Object.assign(k, { status: "fertig", neu: true, anzahl: c.anzahl || 1, erstellt: c.erstellt, geaendert: Date.now() });
+    } else {
+      cards[id] = Object.assign({}, c, { status: "fehler", fehler: str(r.fehler, 200) || "Die Karte konnte nicht bewertet werden.", geaendert: Date.now() });
+    }
+  }
+  try {
+    const s = await driveDownload("laptop-status.json");
+    if (s) { const j = JSON.parse(await s.text()); laptop = { zuletzt: Date.parse(j.zuletzt) || 0, zustand: str(j.zustand, 20), hinweis: str(j.hinweis, 200) }; }
+  } catch (e) {}
+}
+setInterval(() => { if (!document.hidden && auth.account && waitingIds().length) sync(); }, 60000);
 window.addEventListener("online", scheduleSync);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && auth.account) scheduleSync(); });
 
 /* ---------- Album ---------- */
 let sortBy = "neu";
+let authReady = false;
+function laptopText(nWait) {
+  if (!nWait) return "";
+  const k = nWait === 1 ? "Deine Karte wartet" : "Deine " + nWait + " Karten warten";
+  if (!auth.account) return k + " darauf, dass OneDrive verbunden wird.";
+  if (!laptop || !laptop.zuletzt) return k + " auf den Laptop. Er hat sich noch nicht gemeldet.";
+  if (Date.now() - laptop.zuletzt > 15 * 60000) return "Der Laptop schläft gerade. " + k + ", bis er wieder an ist.";
+  if (laptop.zustand === "fehler" || laptop.hinweis) return laptop.hinweis || "Am Laptop klemmt etwas. Sag Mama oder Papa Bescheid.";
+  return "Der Laptop schaut sich deine Karte an. Das dauert ein paar Minuten.";
+}
+function pendingTile(id, c) {
+  const img = h("img", { alt: "" });
+  thumbFor(id).then((u) => { if (u) img.src = u; });
+  const err = c.status === "fehler";
+  return h("button", { class: "tile wait" + (err ? " oops" : ""), type: "button", onclick: () => openPending(id) },
+    h("span", { class: "in" }, img,
+      h("b", { text: err ? "Hat nicht geklappt" : "Unterwegs …" }),
+      h("span", { class: "sub", text: err ? "Tippe hier" : "Der Laptop bewertet sie" }),
+      h("span", { class: "pill " + (err ? "bad" : "warn"), text: err ? "Fehler" : "Wartet" })));
+}
 function renderAlbum() {
-  const list = Object.entries(cards).map(([id, c]) => ({ id, c }));
+  const all = Object.entries(cards).map(([id, c]) => ({ id, c }));
+  const list = all.filter(({ c }) => isDone(c)), waiting = all.filter(({ c }) => !isDone(c));
   let count = 0, total = 0, top = null;
   for (const { c } of list) { const n = c.anzahl || 1; count += n; total += mid(c) * n; if (!top || mid(c) > mid(top)) top = c; }
   $("#stCount").textContent = String(count);
@@ -375,7 +370,8 @@ function renderAlbum() {
     zustand: (a, b) => b.c.zustand.note - a.c.zustand.note, name: (a, b) => (a.c.nameDe || "").localeCompare(b.c.nameDe || "", "de"),
   };
   shown.sort(by[sortBy]);
-  $("#grid").replaceChildren(...shown.map(({ id, c }) => {
+  waiting.sort((a, b) => (b.c.erstellt || 0) - (a.c.erstellt || 0));
+  $("#grid").replaceChildren(...(q ? [] : waiting).map(({ id, c }) => pendingTile(id, c)), ...shown.map(({ id, c }) => {
     const g = gradeOf(c.zustand.note), img = h("img", { alt: "", loading: "lazy" });
     thumbFor(id).then((u) => { if (u) img.src = u; });
     return h("button", { class: "tile t" + tier(c), type: "button", onclick: () => openDetail(id) },
@@ -384,12 +380,15 @@ function renderAlbum() {
         h("span", { class: "sub", text: [c.set, c.nummer].filter(Boolean).join(" · ") }),
         stars(c), h("span", { class: "val", text: valueText(c) }),
         h("span", { class: "pill " + g.cls, text: "Zustand " + c.zustand.note + "/10" })),
-      (c.anzahl || 1) > 1 && h("span", { class: "count", text: "×" + c.anzahl }));
+      c.neu ? h("span", { class: "count neu", text: "NEU!" }) : (c.anzahl || 1) > 1 && h("span", { class: "count", text: "×" + c.anzahl }));
   }));
-  $("#empty").hidden = shown.length > 0;
-  $("#emptyH").textContent = list.length ? "Keine Karte passt zur Suche" : "Dein Album ist noch leer";
-  $("#emptyP").hidden = list.length > 0;
-  $("#setupBox").hidden = !!lsGet(LS.key, "");
+  const nShown = shown.length + (q ? 0 : waiting.length);
+  $("#empty").hidden = nShown > 0;
+  $("#emptyH").textContent = all.length ? "Keine Karte passt zur Suche" : "Dein Album ist noch leer";
+  $("#emptyP").hidden = all.length > 0;
+  const lt = laptopText(waiting.filter(({ c }) => c.status === "wartet").length);
+  $("#laptopBox").hidden = !lt; $("#laptopText").textContent = lt;
+  $("#setupBox").hidden = !authReady || !!auth.account;
 }
 $("#q").addEventListener("input", renderAlbum);
 document.querySelectorAll("[data-sort]").forEach((b) => b.addEventListener("click", () => {
@@ -400,6 +399,7 @@ document.querySelectorAll("[data-sort]").forEach((b) => b.addEventListener("clic
 
 /* ---------- Kartenblatt ---------- */
 const cardDlg = $("#cardDlg"), cardSheet = $("#cardSheet");
+const fillSheet = (...k) => cardSheet.replaceChildren(...k.flat().filter((x) => x != null && x !== false && x !== ""));
 function meter(label, n) {
   const fill = h("i", {}); fill.style.width = n * 10 + "%";
   return h("div", { class: "meter" }, h("span", { text: label }), h("span", { class: "barm" }, fill), h("span", { text: String(n) }));
@@ -439,39 +439,58 @@ function sheetBody(c, img, reveal) {
 const field = (id, label, value, attrs) => h("label", { for: id }, label, h("input", Object.assign({ class: "field", id, value: value == null ? "" : value }, attrs || {})));
 const safeName = (s) => (s || "Karte").normalize("NFKD").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "Karte";
 
-function openResult(c, shots) {
-  const err = h("p", { class: "err", hidden: true, role: "alert" });
-  const save = h("button", { class: "btn big", type: "button", text: "Ab ins Album!" });
-  save.addEventListener("click", async () => {
-    save.disabled = true;
-    c.nameDe = str($("#eName").value) || c.nameDe; c.set = str($("#eSet").value); c.nummer = str($("#eNum").value, 30);
-    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    const stem = "fotos/" + safeName(c.nameDe) + "_" + safeName(c.nummer.replace("/", "-")) + "_" + id;
-    c.anzahl = 1; c.erstellt = c.geaendert = Date.now(); c.dateiV = stem + "_vorne.jpg";
-    if (shots[1]) c.dateiH = stem + "_hinten.jpg";
-    try {
-      await idb.set("v:" + id, shots[0].blob);
-      await idb.set("t:" + id, await resize(shots[0].blob, 320, 0.72));
-      const pend = lsGet(LS.pending, []); pend.push({ key: "v:" + id, name: c.dateiV });
-      if (shots[1]) { await idb.set("h:" + id, shots[1].blob); pend.push({ key: "h:" + id, name: c.dateiH }); }
-      lsSet(LS.pending, pend);
-      cards[id] = c; persist(true);
-      cardDlg.close();
-    } catch (e) {
-      noteErr("Speichern", e); err.textContent = "Speichern hat nicht geklappt. Vielleicht ist der Speicher des Geräts voll."; err.hidden = false; save.disabled = false;
-    }
+function dropCard(id, c) {
+  const names = [c.dateiV, c.dateiH].filter(Boolean);
+  lsSet(LS.pending, lsGet(LS.pending, []).filter((p) => !names.includes(p.name) && p.key !== "m:" + id));
+  lsSet(LS.pendDel, lsGet(LS.pendDel, []).concat(names, c.status === "wartet" ? ["eingang/" + id + ".json"] : []));
+  ["v:", "h:", "t:", "m:"].forEach((k) => idb.del(k + id).catch(() => {}));
+  delete cards[id]; deleted[id] = Date.now(); persist(true); cardDlg.close();
+}
+function deleteBtn(id, c) {
+  const del = h("button", { class: "btn danger", type: "button", text: "Karte löschen" });
+  let armed = false;
+  del.addEventListener("click", () => {
+    if (!armed) { armed = true; del.textContent = "Wirklich löschen?"; return; }
+    dropCard(id, c);
   });
-  cardSheet.replaceChildren(...sheetBody(c, h("img", { src: shots[0].url, alt: "Foto der Karte" }), true),
-    h("div", { class: "box" }, h("h3", { text: "Stimmt alles? Du kannst es ändern." }),
-      h("div", { class: "form" }, field("eName", "Name", c.nameDe), field("eSet", "Set", c.set), field("eNum", "Nummer", c.nummer))),
-    err,
-    h("div", { class: "actions" }, save, h("button", { class: "btn ghostbtn", type: "button", text: "Nicht speichern", onclick: () => cardDlg.close() })));
+  return del;
+}
+async function sendJob(id, c) {
+  // Auftrag für den Laptop: kommt in die Warteschlange NACH den Fotos, damit der Laptop nie ein halbes Paket sieht.
+  const job = { id, dateiV: c.dateiV, dateiH: c.dateiH || "", erstellt: new Date(c.erstellt).toISOString(), versuch: c.versuch };
+  await idb.set("m:" + id, new Blob([JSON.stringify(job)], { type: "application/json" }));
+  const pend = lsGet(LS.pending, []).filter((p) => p.key !== "m:" + id);
+  pend.push({ key: "m:" + id, name: "eingang/" + id + ".json", type: "application/json" });
+  lsSet(LS.pending, pend);
+}
+function openPending(id) {
+  const c = cards[id]; if (!c) return;
+  const img = h("img", { alt: "Foto der Karte" });
+  thumbFor(id).then((u) => { if (u) img.src = u; });
+  const err = c.status === "fehler";
+  const retry = err && h("button", { class: "btn big", type: "button", text: "Noch mal versuchen" });
+  if (retry) retry.addEventListener("click", async () => {
+    retry.disabled = true;
+    const n = Object.assign({}, c, { status: "wartet", versuch: (c.versuch || 1) + 1, geaendert: Date.now() });
+    delete n.fehler;
+    try { await sendJob(id, n); cards[id] = n; persist(true); cardDlg.close(); }
+    catch (e) { noteErr("Speichern", e); retry.disabled = false; }
+  });
+  fillSheet(
+    h("div", { class: "hero" }, h("div", { class: "pic" }, img),
+      h("div", {}, h("h2", { id: "dlgTitle", text: err ? "Das hat nicht geklappt" : "Deine Karte ist unterwegs!" }),
+        h("p", { class: "hint", text: err ? c.fehler : laptopText(1) }))),
+    !err && h("p", { class: "hint", text: "Du musst nichts tun. Sobald der Laptop fertig ist, steht hier „NEU!“ und du kannst sie aufdecken." }),
+    h("div", { class: "actions" }, retry, h("button", { class: "btn ghostbtn", type: "button", text: "Schließen", onclick: () => cardDlg.close() })),
+    deleteBtn(id, c));
   cardDlg.showModal(); cardDlg.scrollTop = 0;
-  if (tier(c) >= 4) confetti();
 }
 function openDetail(id) {
   if (!cards[id]) return;
+  if (!isDone(cards[id])) { openPending(id); return; }
   const c = JSON.parse(JSON.stringify(cards[id]));
+  const reveal = !!c.neu;
+  if (reveal) { delete c.neu; const saved = JSON.parse(JSON.stringify(c)); saved.geaendert = Date.now(); cards[id] = saved; persist(true); }
   const img = h("img", { alt: "Foto der Karte" });
   thumbFor(id).then((u) => { if (u && !img.src) img.src = u; });
   fullPhoto(id, "v").then((b) => { if (b) img.src = URL.createObjectURL(b); });
@@ -480,6 +499,7 @@ function openDetail(id) {
   const step = (d) => { c.anzahl = Math.max(1, Math.min(999, (c.anzahl || 1) + d)); out.textContent = String(c.anzahl); };
   const commit = () => { c.geaendert = Date.now(); cards[id] = c; persist(true); };
   const save = () => {
+    c.nameDe = str($("#eName").value) || c.nameDe; c.set = str($("#eSet").value); c.nummer = str($("#eNum").value, 30);
     const raw = $("#ePrice").value.trim().replace(",", ".");
     if (raw === "") delete c.eigenerPreis;
     else { const n = Number(raw); if (!Number.isFinite(n) || n < 0) { err.textContent = "Der Preis muss eine Zahl sein, zum Beispiel 4,50."; err.hidden = false; return; } c.eigenerPreis = n; }
@@ -492,18 +512,9 @@ function openDetail(id) {
     if (m) { c.markt = m; commit(); cardDlg.close(); openDetail(id); }
     else { refresh.textContent = "Kein Marktpreis gefunden"; }
   });
-  const del = h("button", { class: "btn danger", type: "button", text: "Karte löschen" });
-  let armed = false;
-  del.addEventListener("click", () => {
-    if (!armed) { armed = true; del.textContent = "Wirklich löschen?"; return; }
-    const names = [c.dateiV, c.dateiH].filter(Boolean);
-    lsSet(LS.pending, lsGet(LS.pending, []).filter((p) => !names.includes(p.name)));
-    lsSet(LS.pendDel, lsGet(LS.pendDel, []).concat(names));
-    ["v:", "h:", "t:"].forEach((k) => idb.del(k + id).catch(() => {}));
-    delete cards[id]; deleted[id] = Date.now(); persist(true); cardDlg.close();
-  });
-  cardSheet.replaceChildren(...sheetBody(c, img, false),
-    h("div", { class: "box" }, h("h3", { text: "Meine Angaben" }),
+  fillSheet(...sheetBody(c, img, reveal),
+    h("div", { class: "box" }, h("h3", { text: reveal ? "Stimmt alles? Du kannst es ändern." : "Meine Angaben" }),
+      h("div", { class: "form" }, field("eName", "Name", c.nameDe), field("eSet", "Set", c.set), field("eNum", "Nummer", c.nummer)),
       h("div", { class: "stepper" }, h("span", { text: "Anzahl" }),
         h("button", { class: "btn ghostbtn small", type: "button", "aria-label": "Eine weniger", text: "−", onclick: () => step(-1) }), out,
         h("button", { class: "btn ghostbtn small", type: "button", "aria-label": "Eine mehr", text: "+", onclick: () => step(1) })),
@@ -512,15 +523,15 @@ function openDetail(id) {
     err,
     h("div", { class: "actions" }, h("button", { class: "btn", type: "button", text: "Speichern", onclick: save }),
       h("button", { class: "btn ghostbtn", type: "button", text: "Schließen", onclick: () => cardDlg.close() })),
-    del);
+    deleteBtn(id, c));
   cardDlg.showModal(); cardDlg.scrollTop = 0;
+  if (reveal && tier(c) >= 4) confetti();
 }
 cardDlg.addEventListener("click", (e) => { if (e.target === cardDlg) cardDlg.close(); });
 
 /* ---------- Scannen ---------- */
 const scanDlg = $("#scanDlg");
-let shots = [], ctl = null, busyTimer = null;
-const BUSY = ["Ich schaue mir die Karte an …", "Ich lese den Namen …", "Ich prüfe Ecken und Kanten …", "Ich übersetze den Text …", "Ich suche den Preis …", "Gleich fertig …"];
+let shots = [];
 function scanErr(t) { const e = $("#scanErr"); e.textContent = t || ""; e.hidden = !t; }
 function renderShots() {
   $("#shots").replaceChildren(...shots.map((s, i) => h("div", { class: "shot" }, h("img", { src: s.url, alt: "" }), i === 0 ? "Vorderseite" : "Rückseite")));
@@ -529,10 +540,13 @@ function renderShots() {
 }
 function setBusy(on) {
   $("#stepPick").hidden = on; $("#stepBusy").hidden = !on; $("#scanClose").hidden = on;
-  clearInterval(busyTimer);
-  if (on) { let i = 0; $("#busyText").textContent = BUSY[0]; $("#busyImg").src = shots[0].url; busyTimer = setInterval(() => { i = Math.min(i + 1, BUSY.length - 1); $("#busyText").textContent = BUSY[i]; }, 5000); }
+  if (on) $("#busyImg").src = shots[0].url;
 }
-function openScan() { shots = []; scanErr(""); setBusy(false); renderShots(); scanDlg.showModal(); }
+function openScan() {
+  shots = []; setBusy(false); renderShots();
+  scanErr(auth.account ? "" : "Zuerst muss Mama oder Papa im Eltern-Bereich OneDrive verbinden. Du kannst trotzdem schon fotografieren.");
+  scanDlg.showModal();
+}
 async function addShot(input, index) {
   const file = input.files && input.files[0]; input.value = "";
   if (!file) return;
@@ -544,28 +558,35 @@ $("#camFront").addEventListener("change", (e) => addShot(e.target, 0));
 $("#fileFront").addEventListener("change", (e) => addShot(e.target, 0));
 $("#camBack").addEventListener("change", (e) => addShot(e.target, 1));
 $("#scanClose").addEventListener("click", () => scanDlg.close());
-$("#stopBtn").addEventListener("click", () => ctl && ctl.abort());
 $("#goBtn").addEventListener("click", async () => {
   if (!shots.length) return;
-  scanErr(""); setBusy(true); ctl = new AbortController();
+  scanErr(""); setBusy(true);
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const now = Date.now();
+  const c = { status: "wartet", versuch: 1, anzahl: 1, erstellt: now, geaendert: now, dateiV: "fotos/" + id + "_vorne.jpg" };
+  if (shots[1]) c.dateiH = "fotos/" + id + "_hinten.jpg";
   try {
-    const raw = await analyze(shots.map((s) => s.blob), ctl.signal);
-    if (!raw || raw.ist_karte === false) { scanErr("Ich habe keine Pokémon-Karte erkannt. Versuch es mit einem neuen Foto."); shots = []; renderShots(); return; }
-    const c = normalize(raw);
-    const m = await lookupPrice(c);
-    if (m) c.markt = m;
-    const done = shots.slice();
-    scanDlg.close(); openResult(c, done);
+    await idb.set("v:" + id, shots[0].blob);
+    await idb.set("t:" + id, await resize(shots[0].blob, 320, 0.72));
+    const pend = lsGet(LS.pending, []); pend.push({ key: "v:" + id, name: c.dateiV });
+    if (shots[1]) { await idb.set("h:" + id, shots[1].blob); pend.push({ key: "h:" + id, name: c.dateiH }); }
+    lsSet(LS.pending, pend);
+    await sendJob(id, c);
+    cards[id] = c; persist(true);
+    await new Promise((r) => setTimeout(r, 1400)); // kurz die Scan-Animation zeigen
+    scanDlg.close();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   } catch (e) {
-    if (!(e instanceof AnthropicSDK.Anthropic.APIUserAbortError)) { noteErr("Claude", e); scanErr(claudeErrText(e)); }
-  } finally { setBusy(false); }
+    noteErr("Speichern", e); setBusy(false);
+    scanErr("Speichern hat nicht geklappt. Vielleicht ist der Speicher des Geräts voll.");
+  }
 });
 
 /* ---------- Eltern-Bereich ---------- */
 const parentDlg = $("#parentDlg");
 let gateAnswer = 0;
 function renderParents() {
-  $("#keyIn").value = lsGet(LS.key, ""); $("#clientIn").value = auth.clientId();
+  $("#clientIn").value = auth.clientId();
   $("#redirectOut").textContent = REDIRECT;
   const on = !!auth.account;
   $("#odStatus").textContent = on ? "Verbunden als " + (auth.account.username || auth.account.name || "Microsoft-Konto") + "." : auth.pca ? "Noch nicht verbunden." : "Erst die Client-ID eintragen und speichern.";
@@ -584,7 +605,6 @@ $("#gate").addEventListener("submit", (e) => {
   $("#gate").hidden = true; $("#parentBody").hidden = false; renderParents();
 });
 $("#parSave").addEventListener("click", async () => {
-  lsSet(LS.key, $("#keyIn").value.trim());
   const id = $("#clientIn").value.trim(), changed = id !== auth.clientId();
   lsSet(LS.client, id);
   if (changed) { auth.pca = null; auth.account = null; await auth.init(); }
@@ -635,5 +655,5 @@ function confetti() {
 /* ---------- Start ---------- */
 buildSky();
 renderAlbum();
-auth.init().then(() => { setSync(auth.account ? "busy" : "lokal"); if (auth.account) sync(); });
+auth.init().then(() => { authReady = true; renderAlbum(); setSync(auth.account ? "busy" : "lokal"); if (auth.account) sync(); });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});

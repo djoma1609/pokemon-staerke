@@ -2,9 +2,10 @@
 
 Handy-Web-App zum Fotografieren, Bewerten und Sammeln von Pokémon-Karten. Ein Familienprojekt.
 
-- Claude erkennt die Karte, übersetzt den Text ins Deutsche und schätzt den Zustand (1–10).
+- Das Handy fotografiert nur. Fotos und ein Auftrag landen im OneDrive-App-Ordner.
+- Der Laptop holt die Aufträge alle 5 Minuten ab und lässt **Claude Code** (eigenes Claude-Abo, kein API-Schlüssel) die Karte erkennen, ins Deutsche übersetzen und den Zustand (1–10) schätzen.
 - Der Wert kommt aus Cardmarket-Daten (Pokémon-TCG-API) und wird an den Zustand angepasst; ohne Treffer eine gekennzeichnete Schätzung.
-- Fotos und Sammlung liegen in OneDrive (App-Ordner), zuerst lokal auf dem Gerät.
+- Die Handy-App holt das Ergebnis aus OneDrive; die Karte erscheint mit „NEU!“ im Album.
 - Reine statische Seite ohne Build und ohne Server.
 
 Einrichtung: [ANLEITUNG.md](ANLEITUNG.md) · Projektstand: [STAND.md](STAND.md)
@@ -14,9 +15,12 @@ Einrichtung: [ANLEITUNG.md](ANLEITUNG.md) · Projektstand: [STAND.md](STAND.md)
 | Datei | Inhalt |
 |---|---|
 | `index.html`, `styles.css`, `app.js` | Die App |
-| `config.js` | Einstellungen (Microsoft-Client-ID, Modell) – keine Geheimnisse |
+| `config.js` | Einstellungen (Microsoft-Client-ID) – keine Geheimnisse |
+| `laptop/bewerten.ps1` | Bewertung am Laptop mit Claude Code |
+| `laptop/aufgabe-einrichten.ps1` | Richtet die Windows-Aufgabe „alle 5 Minuten“ ein |
+| `laptop/einstellungen.beispiel.json` | Vorlage für `laptop/einstellungen.json` (wird nicht eingecheckt) |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installierbare App (PWA), Offline-Start |
-| `vendor/` | Gebündelte Bibliotheken: `@azure/msal-browser` 4.30.0, `@anthropic-ai/sdk` 1.20.0 |
+| `vendor/` | Gebündelte Bibliotheken: `@azure/msal-browser` 4.30.0 |
 | `prototyp/artefakt.html` | Erster Prototyp als Claude-Artefakt (läuft nur in Claude) |
 
 Lokal testen: im Ordner `python -m http.server 8765` und `http://localhost:8765/` öffnen. Die Kamera braucht auf dem Handy HTTPS.

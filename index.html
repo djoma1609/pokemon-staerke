@@ -32,8 +32,13 @@
 
   <section class="setup" id="setupBox" hidden>
     <h2>Fast fertig!</h2>
-    <p>Hol kurz Mama oder Papa. Im Eltern-Bereich muss die App einmal eingerichtet werden.</p>
+    <p>Hol kurz Mama oder Papa. Im Eltern-Bereich muss die App einmal mit OneDrive verbunden werden.</p>
     <button class="btn alt" type="button" id="setupBtn">Zum Eltern-Bereich</button>
+  </section>
+
+  <section class="laptop" id="laptopBox" hidden aria-live="polite">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9H4zm-2 11h20l-1.5 3a2 2 0 0 1-1.8 1H5.3a2 2 0 0 1-1.8-1z"/></svg>
+    <p id="laptopText"></p>
   </section>
 
   <section class="album" aria-labelledby="albumH">
@@ -82,15 +87,14 @@
         <label class="btn ghostbtn"><input class="vh" type="file" id="fileFront" accept="image/*"><span>Foto aus der Galerie</span></label>
       </div>
       <div class="col" id="pickNext" hidden>
-        <button class="btn big" type="button" id="goBtn">Los, bewerten!</button>
+        <button class="btn big" type="button" id="goBtn">Ab zum Laptop!</button>
         <label class="btn alt" id="backLabel"><input class="vh" type="file" id="camBack" accept="image/*" capture="environment"><span>Rückseite auch fotografieren</span></label>
         <p class="hint" id="backHint">Mit der Rückseite wird die Zustands-Note genauer.</p>
       </div>
     </div>
     <div id="stepBusy" hidden>
       <div class="scanner"><img id="busyImg" alt=""><i></i></div>
-      <p class="busytext" id="busyText" aria-live="polite">Ich schaue mir die Karte an …</p>
-      <button class="btn ghostbtn" type="button" id="stopBtn">Abbrechen</button>
+      <p class="busytext" id="busyText" aria-live="polite">Deine Karte ist unterwegs zum Laptop!</p>
     </div>
     <p class="err" id="scanErr" hidden role="alert"></p>
     <button class="btn ghostbtn" type="button" id="scanClose">Schließen</button>
@@ -111,14 +115,8 @@
     </form>
     <div id="parentBody" class="col" hidden>
       <div class="box">
-        <h3>1. Claude-Schlüssel</h3>
-        <p class="hint">Der Anthropic-API-Schlüssel wird nur auf diesem Gerät gespeichert. Setzt in der Anthropic-Konsole ein monatliches Ausgabenlimit.</p>
-        <label for="keyIn">API-Schlüssel</label>
-        <input class="field" id="keyIn" type="password" autocomplete="off" placeholder="sk-ant-…">
-      </div>
-      <div class="box">
-        <h3>2. OneDrive</h3>
-        <p class="hint">Fotos und Sammlung landen in OneDrive unter Apps. Dafür braucht die App die Client-ID eurer Microsoft-App-Registrierung (siehe ANLEITUNG).</p>
+        <h3>OneDrive</h3>
+        <p class="hint">Fotos und Sammlung landen in OneDrive unter Apps. Dort holt der Laptop die Fotos ab, bewertet sie mit Claude Code und legt das Ergebnis zurück. Dafür braucht die App die Client-ID eurer Microsoft-App-Registrierung (siehe ANLEITUNG).</p>
         <label for="clientIn">Microsoft Client-ID</label>
         <input class="field" id="clientIn" autocomplete="off" placeholder="00000000-0000-0000-0000-000000000000">
         <p class="hint">Redirect-URI für die Registrierung: <b id="redirectOut"></b></p>
@@ -144,7 +142,6 @@
 
 <script src="config.js"></script>
 <script src="vendor/msal-browser.min.js"></script>
-<script src="vendor/anthropic.min.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

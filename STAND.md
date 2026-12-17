@@ -16,9 +16,10 @@ Letzte Aktualisierung: 17.12.2026
 2. Prototyp als Claude-Artefakt (erledigt, 11.12.2026)
 3. Eigenständige Handy-App mit OneDrive und Marktpreisen (gebaut, 11.12.2026)
 4. Repository `djoma1609/pokemon-staerke` (privat) mit App, Regeln und Einstellungen (erledigt, 17.12.2026)
-5. Veröffentlichen über Cloudflare Pages (offen)
-6. Microsoft-App-Registrierung und Claude-Schlüssel (offen)
-7. Erster echter Test mit Karten (offen)
+5. Umbau auf Laptop-Bewertung mit Claude Code, wie Verträge (erledigt, 17.12.2026)
+6. Veröffentlichen über GitHub Pages wie Verträge (offen: Repository öffentlich oder GitHub Pro)
+7. Microsoft-App-Registrierung, Laptop-Aufgabe einrichten (offen)
+8. Erster echter Test mit Karten (offen)
 
 ## 3. Entscheidungen
 | Datum | Entscheidung | Grund | Verworfen |
@@ -30,29 +31,36 @@ Letzte Aktualisierung: 17.12.2026
 | 11.12. | OneDrive nur App-Ordner (Files.ReadWrite.AppFolder) | Kein Zugriff aufs restliche OneDrive | Vollzugriff |
 | 11.12. | Sammlung als Dateien in OneDrive, erst lokal speichern | Keine Datenbank nötig | Eigene Datenbank |
 | 11.12. | Preise: Cardmarket-Daten über Pokémon-TCG-API | Echte Preise | Nur KI-Schätzung |
-| 11.12. | Claude Opus 5.5, Ersatzmodell bei Ablehnung | Standardempfehlung | – |
+| 11.12. | Claude Opus 5.5, Ersatzmodell bei Ablehnung | Standardempfehlung | – (überholt 17.12.) |
 | 11.12. | Fantasie-Karten als Deko | Kindgerecht | Echte Pokémon-Bilder (Urheberrecht) |
 | 17.12. | Repository privat | Kein öffentlicher Verlauf, keine Mail-Prüfung nötig | Öffentlich |
-| 17.12. | Hosting über Cloudflare Pages mit eigener Adresse | Apps unter gemeinsamer Adresse teilen Speicher und Anmeldungen (Hub-Muster) | GitHub Pages unter `djoma1609.github.io` |
+| 17.12. | ~~Hosting über Cloudflare Pages~~ (überholt, siehe unten) | – | – |
+| 17.12. | Bewertung am Laptop mit Claude Code über das Claude-Abo, kein API-Schlüssel | Wunsch des Nutzers; läuft bei Verträge schon so; keine Kosten pro Karte, kein Schlüssel auf dem Kinderhandy | Claude-API im Browser |
+| 17.12. | Austausch Handy ↔ Laptop über Dateien im OneDrive-App-Ordner (`eingang/`, `ergebnisse/`, `laptop-status.json`); Aufgabe alle 5 Minuten | Kein Server nötig; Laptop darf aus sein, Karten warten | Eigener Server, Webhook |
+| 17.12. | Hosting wie Verträge (GitHub Pages unter `djoma1609.github.io`) | Wunsch des Nutzers, ein Weg für alle Apps | Cloudflare Pages; Risiko gemeinsamer Browser-Speicher bekannt und in CLAUDE.md vermerkt |
+| 17.12. | Laptop-Skript löscht nie, Tageslimit 40, nie zwei Läufe gleichzeitig | Hub-Regeln, Abo-Kontingent schonen | – |
 | 17.12. | Weiterarbeit am Windows-PC im Projektordner, Bearbeiten ohne Nachfrage, Push nur mit Nachfrage | Wunsch des Nutzers; Cloud-Sitzung kann Windows-PCs nicht nutzen | – |
 
 ## 4. Aktueller Stand
-- Repository: `djoma1609/pokemon-staerke`, Zweig `main` – enthält die komplette App.
+- Repository: `djoma1609/pokemon-staerke`, Zweig `main`.
+- Handy-App: fotografiert, lädt Fotos und Auftrag nach OneDrive, zeigt wartende Karten („Unterwegs …“), holt Ergebnisse ab (jede Minute, solange Karten warten), deckt neue Karten mit „NEU!“ auf, „Noch mal versuchen“ bei Fehlern, Hinweis „Der Laptop schläft gerade“.
+- Laptop: `laptop/bewerten.ps1` (Claude Code headless, nur Lese-Werkzeug, Preis über Pokémon-TCG-API, Fotos umbenennen, Status schreiben) und `laptop/aufgabe-einrichten.ps1` (Windows-Aufgabe alle 5 Minuten, ohne Fenster).
 - Prototyp-Artefakt (privat): https://claude.ai/artifact/HgXieBXZAbAtLjmzswtLrA, Kopie unter `prototyp/artefakt.html`.
-- Getestet (mit nachgestellten Antworten): Scannen, Ergebnis, Album, Suche, OneDrive-Abgleich über zwei Geräte, Löschen.
-- Nicht getestet: echter Claude-Aufruf, echte Preis-API, echte Microsoft-Anmeldung, echtes Handy.
+- Getestet mit nachgestellten Diensten: Handy-Ablauf Scannen → Auftrag → Fehler → erneuter Versuch → Ergebnis → Aufdecken (Playwright, iPhone-Format); Laptop-Skript unter PowerShell 7 (Linux) mit nachgestelltem `claude`.
+- Nicht getestet: Windows PowerShell 5.1, echtes Claude Code, echte Preis-API, echte Microsoft-Anmeldung, echtes Handy.
 
 ## 5. Nächste Schritte
-1. Cloudflare Pages mit dem Repository verbinden (ANLEITUNG.md, Schritt 1) und die Adresse notieren.
-2. Microsoft-App-Registrierung mit dieser Adresse als Umleitungs-URI; Client-ID in `config.js` eintragen.
-3. Claude-Schlüssel mit Ausgabenlimit anlegen und im Eltern-Bereich eintragen.
+1. Entscheiden: Repository öffentlich machen (wie Verträge) oder GitHub Pro; dann GitHub Pages einschalten (ANLEITUNG.md, Schritt 1).
+2. Microsoft-App-Registrierung „Pokemon Staerke“ mit `https://djoma1609.github.io/pokemon-staerke/` als Umleitungs-URI.
+3. Laptop: `bewerten.ps1 -Test`, dann `aufgabe-einrichten.ps1`.
 4. Drei bis fünf Karten scannen und Erkennung, Note und Preis prüfen.
 
-Offene Fragen: Reicht der Schlüssel auf dem Gerät oder Serverteil nachrüsten? Tatsächliche Kosten pro Bewertung? Content-Security-Policy ergänzen, sobald die echten OneDrive-Download-Adressen bekannt sind.
+Offene Fragen: Wie viele Bewertungen verträgt das Abo-Kontingent pro Tag? Content-Security-Policy ergänzen, sobald die echten OneDrive-Download-Adressen bekannt sind.
 
 ## 6. Gelerntes
 - Claude-Artefakte erreichen keine fremden Dienste; deshalb die eigenständige App.
 - Zustand aus Handyfoto ist grob; Rückseitenfoto hilft.
 - Marktpreise gelten für die englische Ausgabe.
 - OneDrive-Downloads im Browser über den Download-Link aus den Metadaten.
-- Eigene Web-Adresse je App mit Zugangsdaten (Hub-Muster).
+- Eigene Web-Adresse je App mit Zugangsdaten (Hub-Muster) – hier bewusst anders entschieden (wie Verträge).
+- Muster „Handy legt Auftrag ab, Laptop arbeitet ihn mit Claude Code ab“: Auftrag erst nach den Fotos hochladen, Ergebnis mit Versuchsnummer, damit alte Ergebnisse nicht gelten.
