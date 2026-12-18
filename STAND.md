@@ -73,3 +73,16 @@ Offene Fragen: Wie viele Bewertungen verträgt das Abo-Kontingent pro Tag? Conte
 - OneDrive-Downloads im Browser über den Download-Link aus den Metadaten.
 - Eigene Web-Adresse je App mit Zugangsdaten (Hub-Muster) – hier bewusst anders entschieden (wie Verträge).
 - Muster „Handy legt Auftrag ab, Laptop arbeitet ihn mit Claude Code ab“: Auftrag erst nach den Fotos hochladen, Ergebnis mit Versuchsnummer, damit alte Ergebnisse nicht gelten.
+
+## 7. Backlog
+### Marktrecherche (18.12.2026, Web-Suche; Herstellerangaben nicht geprüft)
+- Es gibt viele Scanner-Apps mit Preis und Sammlung (z. B. Collectr, TCGplayer, Dex mit Cardmarket-Vergleich, Pokefolio, PokeScope, Pokellector) und KI-Zustandsnoten aus dem Foto (z. B. Gradeon, Binder AI, CardGrade, GemGrader; oft im Abo). Alle nennen die Note selbst nur eine Schätzung; unabhängige Genauigkeitstests wurden nicht gefunden.
+- Für Kinder gebaut ist praktisch nichts: keine kindgerechte Oberfläche, kein Eltern-Bereich, oft In-App-Käufe und Konto.
+- Abheben: wirklich kindgerecht (ohne Werbung, Käufe, Konto), Daten im eigenen OneDrive, Ideen-Helfer (Kind gestaltet die App mit), Deutsch und Übersetzung beliebiger Kartensprachen, ehrliche und korrigierbare Zustandsnote.
+- Falls je App Store: Pokémon ist eine geschützte Marke (eigener Name nötig), strenge Datenschutz-Nachweise für Kinder-Apps, Server statt Laptop. Als Familienprojekt kein Thema.
+
+### Ideen für später
+- Lernen beim Sammeln: „Warum ist diese Karte wertvoll?“, kleine Quizfragen zu den Karten.
+- Sammelziele: „Noch 3 Karten bis zum vollständigen Set“, Wunschliste.
+- Tauschen mit Freunden: doppelte Karten anzeigen und tauschen (kein Kaufen und Verkaufen).
+- Taschengeld-Bezug im Eltern-Bereich: Wert der Sammlung, welche Karten man lieber behält.
