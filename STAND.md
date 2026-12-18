@@ -47,6 +47,7 @@ Letzte Aktualisierung: 17.12.2026
 | 18.12. | Knopf „Bewerten“ statt „Ab zum Laptop!“ | Wunsch des Nutzers | – |
 | 18.12. | Ideen-Helfer: oben nach unten wischen (wie Verträge) oder Knopf „Idee“; Kind schreibt oder diktiert (Mikrofon im Feld, Spracherkennung des Browsers); Laptop antwortet mit Claude Code ohne Werkzeuge in leerem Ordner; ist die Idee fertig, soll das Kind Mama oder Papa holen; Zusammenfassung im Eltern-Bereich | Kind soll eigene Ideen entwickeln, umsetzen bleibt bei den Eltern | Kind ändert Code selbst |
 | 18.12. | Altersangabe aus dem Bewertungsauftrag entfernt („Grundschulkind“) | Regel 2: keine Angaben zum Kind; Repository ist öffentlich (ältere Versionen enthalten sie noch) | Verlauf umschreiben |
+| 18.12. | iPhone (iOS 15, iPhone 7): Diktieren über das Mikrofon der Tastatur statt Spracherkennung des Browsers; Safari-Aussehen der Felder abgeschaltet; Hinweis bei iOS unter 15.4 (kein `<dialog>`) | Spracherkennung bricht unter iOS 15 oft stumm ab; Felder sahen auf dem iPhone seltsam aus | Spracherkennung auf iOS behalten |
 | 17.12. | Laptop-Skript löscht nie, Tageslimit 40, nie zwei Läufe gleichzeitig | Hub-Regeln, Abo-Kontingent schonen | – |
 | 17.12. | Weiterarbeit am Windows-PC im Projektordner, Bearbeiten ohne Nachfrage, Push nur mit Nachfrage | Wunsch des Nutzers; Cloud-Sitzung kann Windows-PCs nicht nutzen | – |
 

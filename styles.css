@@ -13,7 +13,13 @@ html,body{margin:0;height:100%}
 body{background:linear-gradient(170deg,var(--bg1),var(--bg2)) fixed;color:var(--ink);font-family:var(--body);font-weight:700;font-size:17px;line-height:1.4;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
 h1,h2,h3{font-family:var(--display);font-weight:400;line-height:1.1;margin:0;text-wrap:balance;letter-spacing:.01em}
 p{margin:0}
-button,input{font:inherit;color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
+/* iPhone/Safari: eigenes Aussehen der Felder abschalten (grauer Schatten, rundes Suchfeld) */
+input:not([type=file]),textarea{-webkit-appearance:none;appearance:none;border-radius:14px;background-clip:padding-box;box-shadow:none}
+input[type=search]::-webkit-search-decoration,input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* Safari unter iOS 15.4 kennt overflow-wrap:anywhere nicht */
+h2,.tile b,.tile .sub,.stat b,.hint b,.facts dd,.bubble{word-break:break-word}
 img{max-width:100%}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
@@ -60,7 +66,7 @@ img{max-width:100%}
 .count.neu{background:var(--accent);color:var(--accent-ink);animation:bob 1.2s ease-in-out infinite}
 .album{display:flex;flex-direction:column;gap:12px}
 .album h2{font-size:1.5rem;text-shadow:0 2px 0 rgba(0,0,0,.35)}
-.field{width:100%;border:2px solid var(--line);border-radius:14px;background:var(--surface);padding:12px 14px;min-height:50px;font-weight:700}
+.field{width:100%;border:2px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);padding:12px 14px;min-height:50px;font-weight:700}
 .field::placeholder{color:var(--muted)}
 
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}

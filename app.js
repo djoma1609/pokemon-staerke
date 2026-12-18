@@ -2,6 +2,12 @@
 /* Die Stärke der Pokémon – eigenständige Web-App.
    Daten liegen zuerst auf dem Gerät (localStorage + IndexedDB) und werden mit dem OneDrive-App-Ordner abgeglichen.
    Bewertet wird am Laptop (laptop/bewerten.ps1 mit Claude Code), nicht im Browser. */
+// Fenster (<dialog>) gibt es auf dem iPhone erst ab iOS 15.4
+if (typeof HTMLDialogElement !== "function") {
+  const w = document.createElement("p"); w.className = "err";
+  w.textContent = "Dieses Handy braucht ein Update, damit alle Knöpfe gehen: Einstellungen → Allgemein → Softwareupdate.";
+  document.querySelector(".wrap").prepend(w);
+}
 
 const CFG = Object.assign({ msClientId: "", msTenant: "consumers" }, window.APP_CONFIG || {});
 const LS = { cards: "sdp.cards", deleted: "sdp.deleted", dirty: "sdp.dirty", pending: "sdp.pending", pendDel: "sdp.pendDel", client: "sdp.msClientId", err: "sdp.lastErr", ideen: "sdp.ideen" };
@@ -735,21 +741,32 @@ async function sendIdea() {
     ideen[id] = n; ideaId = id; $("#ideaText").value = ""; persist(true); renderIdea();
   } catch (e) { noteErr("Idee", e); }
 }
-// Diktieren: Spracherkennung des Browsers, sonst das Mikrofon der Handy-Tastatur
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+// Diktieren: Auf iPhone und iPad ist die Spracherkennung im Browser unzuverlässig (bricht unter iOS 15 oft stumm ab,
+// besonders als App vom Home-Bildschirm). Dort nutzen wir das Mikrofon der Handy-Tastatur, sonst die Spracherkennung.
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const SR = IOS ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
 let rec = null;
 function stopMic() { if (rec) { try { rec.stop(); } catch (e) {} } }
+function tastaturTipp(extra) {
+  const ta = $("#ideaText"); ta.focus();
+  $("#ideaHint").textContent = (extra ? extra + " " : "") + "Tipp auf der Tastatur neben der Leertaste auf das Mikrofon 🎤 und sprich. Kein Mikrofon da? Frag Mama oder Papa.";
+  $("#ideaHint").hidden = false;
+}
 $("#ideaMic").addEventListener("click", () => {
   const ta = $("#ideaText"), mic = $("#ideaMic");
   if (rec) { stopMic(); return; }
-  if (!SR) { ta.focus(); $("#ideaHint").textContent = "Tipp auf der Tastatur auf das Mikrofon 🎤 und sprich."; $("#ideaHint").hidden = false; return; }
+  if (!SR) { tastaturTipp(); return; }
   const start = ta.value ? ta.value.trim() + " " : "";
+  let gehoert = false, fehler = "";
   rec = new SR(); rec.lang = "de-DE"; rec.interimResults = true; rec.continuous = false;
-  rec.onresult = (e) => { let s = ""; for (const r of e.results) s += r[0].transcript; ta.value = start + s; };
-  rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { $("#ideaHint").textContent = "Das Mikrofon ist nicht erlaubt. Tipp auf der Tastatur auf das Mikrofon 🎤."; $("#ideaHint").hidden = false; } };
-  rec.onend = () => { rec = null; mic.classList.remove("hoert"); mic.setAttribute("aria-label", "Idee diktieren"); };
+  rec.onresult = (e) => { let s = ""; for (const r of e.results) s += r[0].transcript; if (s) gehoert = true; ta.value = start + s; };
+  rec.onerror = (e) => { fehler = e.error || "x"; };
+  rec.onend = () => {
+    rec = null; mic.classList.remove("hoert"); mic.setAttribute("aria-label", "Idee diktieren");
+    if (!gehoert && fehler !== "aborted") tastaturTipp(fehler === "no-speech" ? "Ich habe nichts gehört." : "Das Zuhören hat nicht geklappt.");
+  };
   mic.classList.add("hoert"); mic.setAttribute("aria-label", "Zuhören beenden"); $("#ideaHint").hidden = true;
-  try { rec.start(); } catch (e) { rec = null; mic.classList.remove("hoert"); }
+  try { rec.start(); } catch (e) { rec = null; mic.classList.remove("hoert"); tastaturTipp(); }
 });
 $("#ideaSend").addEventListener("click", sendIdea);
 $("#ideaClose").addEventListener("click", () => { stopMic(); ideaDlg.close(); });

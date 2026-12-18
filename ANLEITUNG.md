@@ -77,6 +77,7 @@ Protokoll: `%LOCALAPPDATA%\pokemon-staerke\protokoll.txt`. Das Skript löscht ni
 2. Unten auf **Eltern** tippen und die Rechenaufgabe lösen.
 3. Client-ID eintragen, **Speichern**, dann **Mit OneDrive verbinden** und mit dem Microsoft-Konto anmelden.
 4. Zum Startbildschirm hinzufügen (iPhone: Teilen → „Zum Home-Bildschirm“; Android: Menü → „App installieren“).
+5. iPhone 7 und ähnlich alte Geräte: iOS auf den neuesten Stand bringen (mindestens iOS 15.4, sonst öffnen sich die Fenster der App nicht).
 
 ## Ideen-Helfer
 
@@ -84,7 +85,8 @@ Oben auf der Startseite **nach unten ziehen** (oder auf **Idee** tippen). Euer K
 
 - Claude bekommt dabei keine Werkzeuge: Es kann am Laptop nichts lesen oder ausführen, nur antworten.
 - Höchstens `maxIdeenProTag` Antworten pro Tag (Standard 40).
-- Diktieren nutzt die Spracherkennung des Browsers. Klappt das nicht, das Mikrofon der Handy-Tastatur verwenden.
+- Diktieren: Auf iPhone und iPad öffnet das rosa Mikrofon die Tastatur, gesprochen wird über das Mikrofon der Tastatur (neben der Leertaste). Die Spracherkennung im Browser ist dort unter iOS 15 unzuverlässig. Auf anderen Handys hört die App selbst zu und fällt sonst auf die Tastatur zurück.
+- Fehlt auf der iPhone-Tastatur das Mikrofon: *Einstellungen → Allgemein → Tastatur → Diktierfunktion aktivieren*. Bei Bildschirmzeit zusätzlich *Bildschirmzeit → Beschränkungen → Erlaubte Apps → Siri & Diktierfunktion* erlauben.
 
 ## Wo liegen die Daten?
 
@@ -112,6 +114,8 @@ In OneDrive unter **Anwendungen / Pokemon Staerke**:
 | „Der Laptop schläft gerade“ | Laptop einschalten und anmelden; OneDrive muss laufen |
 | „Am Laptop fehlt Claude Code“ / Anmeldung | Am Laptop `claude` starten und neu anmelden |
 | „Tageslimit erreicht“ | Morgen geht es weiter, oder `maxProTag` erhöhen |
+| Kein Mikrofon auf der iPhone-Tastatur | Diktierfunktion einschalten, bei Bildschirmzeit „Siri & Diktierfunktion“ erlauben (siehe Ideen-Helfer) |
+| Rote Meldung „braucht ein Update“ | iOS aktualisieren: Einstellungen → Allgemein → Softwareupdate |
 | Karte mit „Hat nicht geklappt“ | Antippen → „Noch mal versuchen“ oder neu fotografieren |
 
 ## Rechtliches
