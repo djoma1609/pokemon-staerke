@@ -14,6 +14,7 @@ body{background:linear-gradient(170deg,var(--bg1),var(--bg2)) fixed;color:var(--
 h1,h2,h3{font-family:var(--display);font-weight:400;line-height:1.1;margin:0;text-wrap:balance;letter-spacing:.01em}
 p{margin:0}
 button,input,textarea,select{font:inherit;color:inherit}
+button{-webkit-appearance:none;appearance:none;margin:0}
 /* iPhone/Safari: eigenes Aussehen der Felder abschalten (grauer Schatten, rundes Suchfeld) */
 input:not([type=file]),textarea{-webkit-appearance:none;appearance:none;border-radius:14px;background-clip:padding-box;box-shadow:none}
 input[type=search]::-webkit-search-decoration,input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none}
@@ -103,8 +104,13 @@ img{max-width:100%}
 .btn.danger{background:transparent;color:var(--bad);box-shadow:inset 0 0 0 2px var(--bad)}
 .btn.small{min-height:42px;padding:8px 14px;border-radius:12px;font-size:.9rem}
 .btn:disabled{opacity:.5}
-:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
-input.vh:focus-visible + span{outline:3px solid var(--cyan);outline-offset:6px;border-radius:6px}
+/* Fokus-Rahmen nur bei Tastatur und Maus. Auf dem iPhone erschien er nach jedem Antippen als zusätzlicher Kasten um den Knopf. */
+:focus{outline:none}
+@media (hover:hover) and (pointer:fine){
+  :focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+  input.vh:focus-visible + span{outline:3px solid var(--cyan);outline-offset:6px;border-radius:6px}
+}
+.field:focus{border-color:var(--cyan)}
 
 dialog{border:0;padding:0;background:var(--surface);color:var(--ink);border-radius:24px;width:min(640px,calc(100vw - 20px));max-height:calc(100% - 20px);box-shadow:0 0 0 3px var(--line)}
 dialog::backdrop{background:rgba(6,8,30,.75)}
@@ -151,8 +157,11 @@ dialog::backdrop{background:rgba(6,8,30,.75)}
 .form label{display:flex;flex-direction:column;gap:4px;min-width:0}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
 .actions .btn{flex:1 1 140px}
-.stepper{display:flex;align-items:center;gap:12px}
-.stepper output{min-width:2ch;text-align:center;font-family:var(--display);font-size:1.5rem}
+.stepper{display:flex;align-items:center;gap:10px}
+/* feste Breiten, damit die Knöpfe bei Anzahl und Zustand genau untereinander stehen */
+.stepper > span:first-child{flex:0 0 5.2em}
+.stepper .btn.small{flex:0 0 48px;width:48px;min-height:48px;padding:0;font-size:1.5rem;line-height:1}
+.stepper output{flex:1 1 auto;min-width:2.6em;max-width:4em;text-align:center;font-family:var(--display);font-size:1.5rem}
 .gateq{font-family:var(--display);font-size:1.6rem}
 #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
 
@@ -178,11 +187,6 @@ dialog::backdrop{background:rgba(6,8,30,.75)}
 .bubble.denkt{color:var(--muted);font-style:italic}
 .bubble.fehler{color:var(--bad)}
 .bubble.papa{align-self:stretch;max-width:none;background:var(--accent);color:var(--accent-ink);font-weight:900;text-align:center}
-.ideafeld{position:relative}
-.ideafeld textarea{padding-right:64px;resize:none;min-height:96px}
-.mic{position:absolute;right:8px;bottom:8px;width:48px;height:48px;border-radius:50%;border:0;background:var(--pink);color:#fff;display:grid;place-items:center;cursor:pointer}
-.mic svg{width:26px;height:26px;fill:currentColor}
-.mic.hoert{animation:puls 1s ease-in-out infinite}
-@keyframes puls{50%{box-shadow:0 0 0 10px rgba(255,95,162,.35)}}
+.ideafeld textarea{resize:none;min-height:96px}
 .idea{background:var(--surface2);border-radius:12px;padding:10px 12px}
 textarea.field{font:inherit;font-weight:700}

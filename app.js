@@ -705,7 +705,7 @@ function renderIdea() {
   const chips = ideaList().slice(0, 8).map(([id, x]) => h("button", { class: "chip" + (id === ideaId ? " on" : "") + (x.neu ? " neu" : ""), type: "button", text: (x.fertig ? "★ " : "") + (x.titel || "Idee"), onclick: () => { ideaId = id; renderIdea(); } }));
   $("#ideaChips").replaceChildren(h("button", { class: "chip alt", type: "button", text: "+ Neue Idee", onclick: () => { ideaId = ""; renderIdea(); $("#ideaText").focus(); } }), ...chips);
   const log = $("#ideaLog");
-  const bubbles = [h("div", { class: "bubble helfer", text: "Hallo! Ich bin dein Ideen-Helfer. Hast du eine Idee, wie die App noch cooler wird? Schreib sie hier rein oder tipp auf das Mikrofon und sag sie mir." })];
+  const bubbles = [h("div", { class: "bubble helfer", text: "Hallo! Ich bin dein Ideen-Helfer. Hast du eine Idee, wie die App noch cooler wird? Schreib sie hier rein. Du kannst auch auf der Tastatur auf das Mikrofon 🎤 tippen und sie mir sagen." })];
   if (i) {
     for (const m of i.verlauf) bubbles.push(h("div", { class: "bubble " + (m.von === "kind" ? "kind" : "helfer"), text: m.text }));
     if (i.status === "wartet") bubbles.push(h("div", { class: "bubble helfer denkt", text: auth.account ? "Ich denke nach … (das dauert eine kleine Weile)" : "Erst muss Mama oder Papa OneDrive verbinden." }));
@@ -726,7 +726,6 @@ function openIdea() {
 async function sendIdea() {
   const t = str($("#ideaText").value, 1000);
   if (!t) { $("#ideaText").focus(); return; }
-  stopMic();
   const id = ideaId || "i" + newId();
   const old = ideen[id] || { id, titel: "", verlauf: [], erstellt: Date.now(), versuch: 0 };
   if (old.status === "wartet") return;
@@ -741,36 +740,9 @@ async function sendIdea() {
     ideen[id] = n; ideaId = id; $("#ideaText").value = ""; persist(true); renderIdea();
   } catch (e) { noteErr("Idee", e); }
 }
-// Diktieren: Auf iPhone und iPad ist die Spracherkennung im Browser unzuverlässig (bricht unter iOS 15 oft stumm ab,
-// besonders als App vom Home-Bildschirm). Dort nutzen wir das Mikrofon der Handy-Tastatur, sonst die Spracherkennung.
-const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const SR = IOS ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
-let rec = null;
-function stopMic() { if (rec) { try { rec.stop(); } catch (e) {} } }
-function tastaturTipp(extra) {
-  const ta = $("#ideaText"); ta.focus();
-  $("#ideaHint").textContent = (extra ? extra + " " : "") + "Tipp auf der Tastatur neben der Leertaste auf das Mikrofon 🎤 und sprich. Kein Mikrofon da? Frag Mama oder Papa.";
-  $("#ideaHint").hidden = false;
-}
-$("#ideaMic").addEventListener("click", () => {
-  const ta = $("#ideaText"), mic = $("#ideaMic");
-  if (rec) { stopMic(); return; }
-  if (!SR) { tastaturTipp(); return; }
-  const start = ta.value ? ta.value.trim() + " " : "";
-  let gehoert = false, fehler = "";
-  rec = new SR(); rec.lang = "de-DE"; rec.interimResults = true; rec.continuous = false;
-  rec.onresult = (e) => { let s = ""; for (const r of e.results) s += r[0].transcript; if (s) gehoert = true; ta.value = start + s; };
-  rec.onerror = (e) => { fehler = e.error || "x"; };
-  rec.onend = () => {
-    rec = null; mic.classList.remove("hoert"); mic.setAttribute("aria-label", "Idee diktieren");
-    if (!gehoert && fehler !== "aborted") tastaturTipp(fehler === "no-speech" ? "Ich habe nichts gehört." : "Das Zuhören hat nicht geklappt.");
-  };
-  mic.classList.add("hoert"); mic.setAttribute("aria-label", "Zuhören beenden"); $("#ideaHint").hidden = true;
-  try { rec.start(); } catch (e) { rec = null; mic.classList.remove("hoert"); tastaturTipp(); }
-});
+// Diktieren geht über das Mikrofon der Handy-Tastatur (eigener Knopf auf Wunsch entfernt, 18.12.2026)
 $("#ideaSend").addEventListener("click", sendIdea);
-$("#ideaClose").addEventListener("click", () => { stopMic(); ideaDlg.close(); });
-ideaDlg.addEventListener("close", stopMic);
+$("#ideaClose").addEventListener("click", () => ideaDlg.close());
 $("#ideaBtn").addEventListener("click", openIdea);
 // Wie bei Verträge: oben auf der Startseite nach unten wischen öffnet den Ideen-Helfer
 (() => {

@@ -81,11 +81,11 @@ Protokoll: `%LOCALAPPDATA%\pokemon-staerke\protokoll.txt`. Das Skript löscht ni
 
 ## Ideen-Helfer
 
-Oben auf der Startseite **nach unten ziehen** (oder auf **Idee** tippen). Euer Kind schreibt oder diktiert eine Idee für die App (rosa Mikrofon im Eingabefeld). Der Laptop antwortet mit Claude Code in kurzen, kindgerechten Sätzen und hilft, die Idee klar zu machen. Ist sie fertig geplant, sagt der Helfer: „Hol jetzt Mama oder Papa“. Die Zusammenfassung steht dann im **Eltern-Bereich** unter „Ideen eures Kindes“ (★ = bereit zum Bauen).
+Oben auf der Startseite **nach unten ziehen** (oder auf **Idee** tippen). Euer Kind schreibt oder diktiert eine Idee für die App (Mikrofon der Handy-Tastatur). Der Laptop antwortet mit Claude Code in kurzen, kindgerechten Sätzen und hilft, die Idee klar zu machen. Ist sie fertig geplant, sagt der Helfer: „Hol jetzt Mama oder Papa“. Die Zusammenfassung steht dann im **Eltern-Bereich** unter „Ideen eures Kindes“ (★ = bereit zum Bauen).
 
 - Claude bekommt dabei keine Werkzeuge: Es kann am Laptop nichts lesen oder ausführen, nur antworten.
 - Höchstens `maxIdeenProTag` Antworten pro Tag (Standard 40).
-- Diktieren: Auf iPhone und iPad öffnet das rosa Mikrofon die Tastatur, gesprochen wird über das Mikrofon der Tastatur (neben der Leertaste). Die Spracherkennung im Browser ist dort unter iOS 15 unzuverlässig. Auf anderen Handys hört die App selbst zu und fällt sonst auf die Tastatur zurück.
+- Diktieren geht über das Mikrofon der Handy-Tastatur (iPhone: neben der Leertaste). Einen eigenen Mikrofon-Knopf hat die App nicht mehr, weil die Spracherkennung im Browser unter iOS 15 unzuverlässig ist.
 - Fehlt auf der iPhone-Tastatur das Mikrofon: *Einstellungen → Allgemein → Tastatur → Diktierfunktion aktivieren*. Bei Bildschirmzeit zusätzlich *Bildschirmzeit → Beschränkungen → Erlaubte Apps → Siri & Diktierfunktion* erlauben.
 
 ## Wo liegen die Daten?
