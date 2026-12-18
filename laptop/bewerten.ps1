@@ -20,14 +20,14 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$Version = '1.0'
+$Version = '1.1'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
 
 # ---------- Einstellungen ----------
 $skriptOrdner = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $Einstellungen) { $Einstellungen = Join-Path $skriptOrdner 'einstellungen.json' }
-$cfg = [ordered]@{ appName = 'Pokemon Staerke'; appOrdner = ''; claudeBefehl = 'claude'; modell = ''; maxProTag = 40 }
+$cfg = [ordered]@{ appName = 'Pokemon Staerke'; appOrdner = ''; claudeBefehl = 'claude'; modell = 'sonnet'; zuschneiden = $true; maxProTag = 40 }
 if (Test-Path -LiteralPath $Einstellungen) {
   $eigene = [IO.File]::ReadAllText($Einstellungen, $Utf8) | ConvertFrom-Json
   foreach ($p in $eigene.PSObject.Properties) { $cfg[$p.Name] = $p.Value }
@@ -106,7 +106,8 @@ Aufgaben:
 4. wert: Üblicher Marktpreis in Euro für ein ungegradetes Exemplar in Near Mint (europäischer Markt, Cardmarket-Niveau) als Spanne von/bis. Wenn du Karte oder Preis nicht sicher kennst, wähle eine breite Spanne und sicherheit "niedrig". Erfinde keine Genauigkeit.
 Schreibe zustand.hinweis und wert.begruendung in ein bis zwei kurzen deutschen Sätzen, die ein neunjähriges Kind versteht.
 Ist auf dem Bild keine Pokémon-Karte, setze ist_karte auf false und fülle den Rest mit leeren Werten.
-Antworte nur mit einem einzigen JSON-Objekt, ohne weiteren Text und ohne Codeblock, mit genau diesen Feldern: ist_karte, name, name_de, name_en, sprache, set, set_en, nummer, jahr, seltenheit, variante, kartenart, typ, kp, uebersetzung, zustand{note, zentrierung, ecken, kanten, oberflaeche, hinweis, foto_ok}, wert{von, bis, sicherheit, begruendung}, erkennung_sicherheit (niedrig, mittel oder hoch).
+Antworte nur mit einem einzigen JSON-Objekt, ohne weiteren Text und ohne Codeblock, mit genau diesen Feldern: ist_karte, name, name_de, name_en, sprache, set, set_en, nummer, jahr, seltenheit, variante, kartenart, typ, kp, uebersetzung, zustand{note, zentrierung, ecken, kanten, oberflaeche, hinweis, foto_ok}, wert{von, bis, sicherheit, begruendung}, erkennung_sicherheit (niedrig, mittel oder hoch), karte_im_bild{links, oben, rechts, unten}, drehung.
+karte_im_bild: Wo liegt die Karte auf Bild 1? Ränder der Karte in Prozent der Bildbreite (links, rechts) und Bildhöhe (oben, unten), jeweils 0 bis 100, gemessen von der linken bzw. oberen Bildkante. drehung: Um wie viel Grad muss Bild 1 im Uhrzeigersinn gedreht werden, damit die Karte aufrecht steht (0, 90, 180 oder 270)?
 '@
 
 function Http([string]$methode, [string]$url, $kopf, [byte[]]$body) {
@@ -216,6 +217,41 @@ function SichererName([string]$s) {
   if (-not $n) { return 'Karte' }; return $n
 }
 
+# ---------- Karte zuschneiden (System.Drawing, nur Windows) ----------
+function Zuschneiden([string]$quelle, [string]$ziel, $box, $drehung) {
+  try {
+    if (-not $box) { return $false }
+    $l = Zahl $box.links 0 100 -1; $o = Zahl $box.oben 0 100 -1; $r = Zahl $box.rechts 0 100 -1; $u = Zahl $box.unten 0 100 -1
+    if ($l -lt 0 -or $o -lt 0 -or $r -le $l -or $u -le $o) { return $false }
+    if (($r - $l) -lt 20 -or ($u - $o) -lt 20) { return $false }        # unplausibel klein
+    if (($r - $l) -gt 97 -and ($u - $o) -gt 97) { return $false }       # Karte füllt das Bild schon
+    Add-Type -AssemblyName System.Drawing
+    $bild = [Drawing.Image]::FromFile($quelle)
+    try {
+      $rand = 2   # etwas Luft, falls die Schätzung knapp ist
+      $x = [int][Math]::Max(0, ($l - $rand) / 100 * $bild.Width); $y = [int][Math]::Max(0, ($o - $rand) / 100 * $bild.Height)
+      $x2 = [int][Math]::Min($bild.Width, ($r + $rand) / 100 * $bild.Width); $y2 = [int][Math]::Min($bild.Height, ($u + $rand) / 100 * $bild.Height)
+      $neu = New-Object Drawing.Bitmap(($x2 - $x), ($y2 - $y))
+      try {
+        $g = [Drawing.Graphics]::FromImage($neu)
+        $g.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        $g.DrawImage($bild, (New-Object Drawing.Rectangle(0, 0, $neu.Width, $neu.Height)), (New-Object Drawing.Rectangle($x, $y, $neu.Width, $neu.Height)), [Drawing.GraphicsUnit]::Pixel)
+        $g.Dispose()
+        switch ([int](Zahl $drehung 0 270 0)) {
+          90 { $neu.RotateFlip([Drawing.RotateFlipType]::Rotate90FlipNone) }
+          180 { $neu.RotateFlip([Drawing.RotateFlipType]::Rotate180FlipNone) }
+          270 { $neu.RotateFlip([Drawing.RotateFlipType]::Rotate270FlipNone) }
+        }
+        $jpg = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+        $par = New-Object Drawing.Imaging.EncoderParameters(1)
+        $par.Param[0] = New-Object Drawing.Imaging.EncoderParameter([Drawing.Imaging.Encoder]::Quality, [long]90)
+        $neu.Save($ziel, $jpg, $par)
+      } finally { $neu.Dispose() }
+    } finally { $bild.Dispose() }
+    return $true
+  } catch { Log "Zuschneiden nicht möglich: $($_.Exception.Message)"; return $false }
+}
+
 # ---------- Hauptlauf ----------
 $auftraege = @(Get-ChildItem -LiteralPath $eingang -Filter '*.json' -File | Where-Object { $_.Name -notlike '*.tmp' } | Sort-Object LastWriteTime)
 $claude = FindeClaude
@@ -246,13 +282,15 @@ foreach ($datei in $auftraege) {
   } else {
     $bilder = @($vorne); if ($hinten) { $bilder += $hinten }
     try {
+      $uhr = [Diagnostics.Stopwatch]::StartNew()
       $roh = FrageClaude $claude $bilder
+      $dauerClaude = [int]$uhr.Elapsed.TotalSeconds
       $zaehler.anzahl++; SchreibJson $zaehlerDatei $zaehler
       if ($roh.ist_karte -eq $false) {
         $ergebnis = [ordered]@{ id = $id; versuch = $versuch; status = 'fehler'; fehler = 'Auf dem Foto wurde keine Pokémon-Karte erkannt.'; bewertet = (Get-Date).ToUniversalTime().ToString('o') }
       } else {
         $karte = Normalisiere $roh
-        $markt = SuchePreis $karte; if ($markt) { $karte.markt = $markt }
+        $uhr.Restart(); $markt = SuchePreis $karte; if ($markt) { $karte.markt = $markt }; $dauerPreis = [int]$uhr.Elapsed.TotalSeconds
         # Fotos lesbar umbenennen: Name_Nummer_ID_vorne.jpg
         $stamm = 'fotos/' + (SichererName $karte.nameDe) + '_' + (SichererName ($karte.nummer -replace '/', '-')) + '_' + $id
         $karte.dateiV = [string]$auftrag.dateiV; if ($auftrag.dateiH) { $karte.dateiH = [string]$auftrag.dateiH }
@@ -260,8 +298,13 @@ foreach ($datei in $auftraege) {
           $neuV = $stamm + '_vorne.jpg'; Move-Item -LiteralPath $vorne -Destination (Join-Path $app $neuV); $karte.dateiV = $neuV
           if ($hinten) { $neuH = $stamm + '_hinten.jpg'; Move-Item -LiteralPath $hinten -Destination (Join-Path $app $neuH); $karte.dateiH = $neuH }
         } catch { Log "Umbenennen nicht möglich, Namen bleiben: $($_.Exception.Message)" }
+        # Zusätzlich ein zugeschnittenes, aufrechtes Bild nur der Karte; das Original bleibt unverändert
+        if ($cfg.zuschneiden) {
+          $ziel = $stamm + '_karte.jpg'
+          if (Zuschneiden (Join-Path $app $karte.dateiV) (Join-Path $app $ziel) $roh.karte_im_bild $roh.drehung) { $karte.dateiK = $ziel }
+        }
         $ergebnis = [ordered]@{ id = $id; versuch = $versuch; status = 'fertig'; karte = $karte; bewertet = (Get-Date).ToUniversalTime().ToString('o') }
-        Log ("Bewertet: $id  " + $karte.nameDe + ' ' + $karte.nummer + '  Zustand ' + $karte.zustand.note + $(if ($markt) { '  Markt ' + $markt.von + '-' + $markt.bis + ' EUR' } else { '  Schätzung' }))
+        Log ("Bewertet: $id  " + $karte.nameDe + ' ' + $karte.nummer + '  Zustand ' + $karte.zustand.note + $(if ($markt) { '  Markt ' + $markt.von + '-' + $markt.bis + ' EUR' } else { '  Schätzung' }) + "  (Claude $dauerClaude s, Preis $dauerPreis s, Modell $(if ($cfg.modell) { $cfg.modell } else { 'Standard' }))")
       }
     } catch {
       $m = $_.Exception.Message

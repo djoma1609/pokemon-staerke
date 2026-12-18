@@ -2,6 +2,7 @@
   "appName": "Pokemon Staerke",
   "appOrdner": "",
   "claudeBefehl": "claude",
-  "modell": "",
+  "modell": "sonnet",
+  "zuschneiden": true,
   "maxProTag": 40
 }

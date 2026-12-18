@@ -40,6 +40,11 @@ Letzte Aktualisierung: 17.12.2026
 | 17.12. | Austausch Handy ↔ Laptop über Dateien im OneDrive-App-Ordner (`eingang/`, `ergebnisse/`, `laptop-status.json`); Wächter am Laptop | Kein Server nötig; Laptop darf aus sein, Karten warten | Eigener Server, Webhook |
 | 17.12. | Wächter statt Prüfung alle 5 Minuten: startet bei Anmeldung, reagiert auf neue Dateien in `eingang/`, Handy schaut alle 20 s nach, solange eine Karte frisch ist | Wie bei Verträge; schneller und kein Leerlauf | Geplante Aufgabe alle 5 Minuten (verworfen) |
 | 17.12. | Hosting wie Verträge (GitHub Pages unter `djoma1609.github.io`) | Wunsch des Nutzers, ein Weg für alle Apps | Cloudflare Pages; Risiko gemeinsamer Browser-Speicher bekannt und in CLAUDE.md vermerkt |
+| 18.12. | Modell Sonnet statt Opus als Voreinstellung (in `einstellungen.json` umstellbar) | Bewertung dauerte zu lange; Sonnet erkennt Karten zuverlässig | Opus fest |
+| 18.12. | Laptop schneidet die Karte zusätzlich aus (`…_karte.jpg`, Lage und Drehung schätzt Claude), Original bleibt | Karte füllt Bild und Album; nichts überschreiben | Zuschneiden auf dem Handy |
+| 18.12. | Zustand im Kartenblatt selbst einstellbar (1–10), Claudes Note bleibt gemerkt | Note bestimmt den Wert stark; Foto-Einschätzung ist grob | – |
+| 18.12. | „Karte löschen“ in einem eingeklappten Bereich ganz unten, zweiter Tipp nötig | Nicht versehentlich neben „Schließen“ tippen | – |
+| 18.12. | Knopf „Bewerten“ statt „Ab zum Laptop!“ | Wunsch des Nutzers | – |
 | 17.12. | Laptop-Skript löscht nie, Tageslimit 40, nie zwei Läufe gleichzeitig | Hub-Regeln, Abo-Kontingent schonen | – |
 | 17.12. | Weiterarbeit am Windows-PC im Projektordner, Bearbeiten ohne Nachfrage, Push nur mit Nachfrage | Wunsch des Nutzers; Cloud-Sitzung kann Windows-PCs nicht nutzen | – |
 
@@ -49,7 +54,8 @@ Letzte Aktualisierung: 17.12.2026
 - Laptop: `laptop/bewerten.ps1` (Claude Code headless, nur Lese-Werkzeug, Preis über Pokémon-TCG-API, Fotos umbenennen, Status schreiben) `laptop/waechter.ps1` (reagiert sofort auf neue Aufträge, wiederholt Liegengebliebenes alle 5 Minuten) und `laptop/aufgabe-einrichten.ps1` (startet den Wächter bei jeder Anmeldung, ohne Fenster).
 - Prototyp-Artefakt (privat): https://claude.ai/artifact/HgXieBXZAbAtLjmzswtLrA, Kopie unter `prototyp/artefakt.html`.
 - Getestet mit nachgestellten Diensten: Handy-Ablauf Scannen → Auftrag → Fehler → erneuter Versuch → Ergebnis → Aufdecken (Playwright, iPhone-Format); Laptop-Skript unter PowerShell 7 (Linux) mit nachgestelltem `claude`.
-- Nicht getestet: Windows PowerShell 5.1, echtes Claude Code, echte Preis-API, echte Microsoft-Anmeldung, echtes Handy.
+- Echt getestet (18.12.): Microsoft-Anmeldung, Handy, Wächter und Bewertung mit Claude Code unter Windows PowerShell 5.1 – funktioniert, aber langsam.
+- Nicht getestet: Zuschneiden unter Windows, Modell Sonnet, echte Preis-API.
 
 ## 5. Nächste Schritte
 1. Handy: App öffnen, Eltern-Bereich → Mit OneDrive verbinden, eine Karte scannen (legt den App-Ordner an).

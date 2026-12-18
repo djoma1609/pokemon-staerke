@@ -65,7 +65,8 @@ Optional: `einstellungen.beispiel.json` nach `einstellungen.json` kopieren und a
 | `appName` | Name des OneDrive-App-Ordners (= Name der Microsoft-Registrierung) |
 | `appOrdner` | Voller Pfad, falls der Ordner nicht automatisch gefunden wird |
 | `claudeBefehl` | Pfad zu Claude Code, falls `claude` nicht gefunden wird |
-| `modell` | Leer = Standardmodell von Claude Code |
+| `modell` | `sonnet` (Standard, schnell und gut genug), `opus` (gründlicher, langsamer), `haiku` (am schnellsten, erkennt seltene Karten schlechter), leer = Voreinstellung von Claude Code |
+| `zuschneiden` | `true` = zusätzlich ein aufrechtes Bild nur der Karte (`…_karte.jpg`) anlegen; das Originalfoto bleibt |
 | `maxProTag` | Höchstens so viele Bewertungen pro Tag (schont das Abo-Kontingent) |
 
 Protokoll: `%LOCALAPPDATA%\pokemon-staerke\protokoll.txt`. Das Skript löscht nie etwas: erledigte Aufträge wandern nach `eingang\erledigt\`.

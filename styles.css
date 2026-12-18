@@ -153,3 +153,7 @@ dialog::backdrop{background:rgba(6,8,30,.75)}
 @media (prefers-reduced-motion: reduce){
   .fc,.fc::after,.scanbtn,.tile.t5,.scanner i,.hero .pic.reveal,.laptop svg,.tile.wait .in,.count.neu{animation:none}
 }
+
+.dangerzone{margin-top:56px;padding-top:14px;border-top:2px dashed var(--line);color:var(--muted);font-weight:700}
+.dangerzone summary{cursor:pointer;padding:6px 0;font-size:.9rem}
+.dangerzone .btn{margin-top:10px}

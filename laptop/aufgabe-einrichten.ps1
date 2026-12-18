@@ -18,7 +18,8 @@ foreach ($n in @($alt) + $(if ($Entfernen) { @($name) } else { @() })) {
 if ($Entfernen) { exit 0 }
 
 $skript = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'waechter.ps1'
-if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
+$gefunden = (Get-Command claude -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $HOME '.local\bin\claude.exe')) -or ($env:APPDATA -and (Test-Path (Join-Path $env:APPDATA 'npm\claude.cmd')))
+if (-not $gefunden) {
   Write-Warning 'Claude Code wurde nicht gefunden. Bitte installieren und einmal "claude" starten und anmelden.'
 }
 $ich = [Security.Principal.WindowsIdentity]::GetCurrent().Name

@@ -170,7 +170,16 @@ let dlChain = Promise.resolve();
 async function fullPhoto(id, side) {
   const local = await idb.get(side + ":" + id).catch(() => null);
   if (local) return local;
-  const c = cards[id], name = c && (side === "v" ? c.dateiV : c.dateiH);
+  const c = cards[id];
+  if (side === "v" && c && c.dateiK) { // zugeschnittenes Bild vom Laptop, einmal laden und merken
+    const k = await idb.get("k:" + id).catch(() => null);
+    if (k) return k;
+    if (auth.account && navigator.onLine) {
+      const job = dlChain.then(() => driveDownload(c.dateiK)).catch(() => null); dlChain = job;
+      const b = await job; if (b) { idb.set("k:" + id, b).catch(() => {}); return b; }
+    }
+  }
+  const name = c && (side === "v" ? c.dateiV : c.dateiH);
   if (!name || !auth.account || !navigator.onLine) return null;
   const job = dlChain.then(() => driveDownload(name)).catch(() => null);
   dlChain = job; return job;
@@ -319,6 +328,8 @@ async function checkLaptop() {
     if (k) {
       k.dateiV = photoPath(r.karte.dateiV) || c.dateiV; k.dateiH = photoPath(r.karte.dateiH) || c.dateiH;
       if (!k.dateiH) delete k.dateiH;
+      const kk = photoPath(r.karte.dateiK); if (kk) k.dateiK = kk;
+      if (kk) { idb.del("t:" + id).catch(() => {}); const u = thumbUrls.get(id); if (u) { URL.revokeObjectURL(u); thumbUrls.delete(id); } }
       cards[id] = Object.assign(k, { status: "fertig", neu: true, anzahl: c.anzahl || 1, erstellt: c.erstellt, geaendert: Date.now() });
     } else {
       cards[id] = Object.assign({}, c, { status: "fehler", fehler: str(r.fehler, 200) || "Die Karte konnte nicht bewertet werden.", geaendert: Date.now() });
@@ -451,20 +462,22 @@ const field = (id, label, value, attrs) => h("label", { for: id }, label, h("inp
 const safeName = (s) => (s || "Karte").normalize("NFKD").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "Karte";
 
 function dropCard(id, c) {
-  const names = [c.dateiV, c.dateiH].filter(Boolean);
+  const names = [c.dateiV, c.dateiH, c.dateiK].filter(Boolean);
   lsSet(LS.pending, lsGet(LS.pending, []).filter((p) => !names.includes(p.name) && p.key !== "m:" + id));
   lsSet(LS.pendDel, lsGet(LS.pendDel, []).concat(names, c.status === "wartet" ? ["eingang/" + id + ".json"] : []));
-  ["v:", "h:", "t:", "m:"].forEach((k) => idb.del(k + id).catch(() => {}));
+  ["v:", "h:", "t:", "m:", "k:"].forEach((k) => idb.del(k + id).catch(() => {}));
   delete cards[id]; deleted[id] = Date.now(); persist(true); cardDlg.close();
 }
 function deleteBtn(id, c) {
-  const del = h("button", { class: "btn danger", type: "button", text: "Karte löschen" });
-  let armed = false;
+  // bewusst weit weg von „Schließen“ und mit zweitem Tipp zur Bestätigung
+  const del = h("button", { class: "btn danger small", type: "button", text: "Karte löschen" });
+  let armed = false, t = 0;
   del.addEventListener("click", () => {
-    if (!armed) { armed = true; del.textContent = "Wirklich löschen?"; return; }
+    if (!armed) { armed = true; t = Date.now(); del.textContent = "Wirklich löschen? Noch einmal tippen"; return; }
+    if (Date.now() - t < 800) return; // versehentlicher Doppeltipp
     dropCard(id, c);
   });
-  return del;
+  return h("details", { class: "dangerzone" }, h("summary", { text: "Karte aus dem Album entfernen …" }), del);
 }
 async function sendJob(id, c) {
   // Auftrag für den Laptop: kommt in die Warteschlange NACH den Fotos, damit der Laptop nie ein halbes Paket sieht.
@@ -508,6 +521,16 @@ function openDetail(id) {
   const out = h("output", { text: String(c.anzahl || 1) });
   const err = h("p", { class: "err", hidden: true, role: "alert" });
   const step = (d) => { c.anzahl = Math.max(1, Math.min(999, (c.anzahl || 1) + d)); out.textContent = String(c.anzahl); };
+  // Zustand selbst einstellen: Die Note bestimmt den Wert stark mit. Claudes Note bleibt gemerkt.
+  if (c.zustand.vonClaude == null) c.zustand.vonClaude = c.zustand.note;
+  const zOut = h("output", {}), zInfo = h("p", { class: "hint" });
+  const zShow = () => {
+    const g = gradeOf(c.zustand.note);
+    zOut.textContent = c.zustand.note + "/10";
+    zInfo.textContent = g.label + " · Wert damit: " + valueText(c) + (c.zustand.note !== c.zustand.vonClaude ? " · Claude meinte " + c.zustand.vonClaude + "/10" : "");
+  };
+  const zStep = (d) => { c.zustand.note = Math.max(1, Math.min(10, c.zustand.note + d)); zShow(); };
+  zShow();
   const commit = () => { c.geaendert = Date.now(); cards[id] = c; persist(true); };
   const save = () => {
     c.nameDe = str($("#eName").value) || c.nameDe; c.set = str($("#eSet").value); c.nummer = str($("#eNum").value, 30);
@@ -529,6 +552,10 @@ function openDetail(id) {
       h("div", { class: "stepper" }, h("span", { text: "Anzahl" }),
         h("button", { class: "btn ghostbtn small", type: "button", "aria-label": "Eine weniger", text: "−", onclick: () => step(-1) }), out,
         h("button", { class: "btn ghostbtn small", type: "button", "aria-label": "Eine mehr", text: "+", onclick: () => step(1) })),
+      h("div", { class: "stepper" }, h("span", { text: "Zustand" }),
+        h("button", { class: "btn ghostbtn small", type: "button", "aria-label": "Zustand schlechter", text: "−", onclick: () => zStep(-1) }), zOut,
+        h("button", { class: "btn ghostbtn small", type: "button", "aria-label": "Zustand besser", text: "+", onclick: () => zStep(1) })),
+      zInfo,
       field("ePrice", "Eigener Preis in Euro (leer = automatisch)", typeof c.eigenerPreis === "number" ? String(c.eigenerPreis).replace(".", ",") : "", { inputmode: "decimal", placeholder: "z. B. 4,50" }),
       refresh),
     err,
