@@ -18,7 +18,7 @@ Letzte Aktualisierung: 17.12.2026
 4. Repository `djoma1609/pokemon-staerke` mit App, Regeln und Einstellungen (erledigt, 17.12.2026)
 5. Umbau auf Laptop-Bewertung mit Claude Code, wie Verträge (erledigt, 17.12.2026)
 6. Veröffentlicht über GitHub Pages wie Verträge: https://djoma1609.github.io/pokemon-staerke/ (erledigt, 18.12.2026)
-7. Microsoft-App-Registrierung, Wächter am Laptop einrichten (offen)
+7. Microsoft-App-Registrierung „Pokemon Staerke“ (erledigt, 18.12.2026, Client-ID in `config.js`); Wächter am Laptop einrichten (offen)
 8. Erster echter Test mit Karten (offen)
 
 ## 3. Entscheidungen
@@ -52,7 +52,7 @@ Letzte Aktualisierung: 17.12.2026
 - Nicht getestet: Windows PowerShell 5.1, echtes Claude Code, echte Preis-API, echte Microsoft-Anmeldung, echtes Handy.
 
 ## 5. Nächste Schritte
-1. Microsoft-App-Registrierung „Pokemon Staerke“ mit `https://djoma1609.github.io/pokemon-staerke/` als Umleitungs-URI.
+1. Handy: App öffnen, Eltern-Bereich → Mit OneDrive verbinden, eine Karte scannen (legt den App-Ordner an).
 2. Laptop: `bewerten.ps1 -Test`, dann `aufgabe-einrichten.ps1` (richtet den Wächter ein).
 3. Drei bis fünf Karten scannen und Erkennung, Note und Preis prüfen.
 
