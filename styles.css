@@ -157,3 +157,26 @@ dialog::backdrop{background:rgba(6,8,30,.75)}
 .dangerzone{margin-top:56px;padding-top:14px;border-top:2px dashed var(--line);color:var(--muted);font-weight:700}
 .dangerzone summary{cursor:pointer;padding:6px 0;font-size:.9rem}
 .dangerzone .btn{margin-top:10px}
+
+.topbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.chip.idee{display:inline-flex;gap:4px;align-items:center;background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chip.idee svg{width:18px;height:18px;fill:currentColor}
+.chip.neu{box-shadow:0 0 0 3px var(--pink)}
+.pullhint{position:fixed;top:-34px;left:0;right:0;text-align:center;font-weight:900;color:var(--muted);transition:transform .15s,color .15s;z-index:5;pointer-events:none}
+.pullhint.bereit{color:var(--accent)}
+.ideasheet .row{justify-content:space-between}
+.ideaLog{display:flex;flex-direction:column;gap:10px;max-height:46vh;overflow-y:auto;padding:4px}
+.bubble{max-width:85%;padding:10px 14px;border-radius:18px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
+.bubble.helfer{align-self:flex-start;background:var(--surface2);border-bottom-left-radius:6px}
+.bubble.kind{align-self:flex-end;background:var(--cyan);color:#05232a;font-weight:700;border-bottom-right-radius:6px}
+.bubble.denkt{color:var(--muted);font-style:italic}
+.bubble.fehler{color:var(--bad)}
+.bubble.papa{align-self:stretch;max-width:none;background:var(--accent);color:var(--accent-ink);font-weight:900;text-align:center}
+.ideafeld{position:relative}
+.ideafeld textarea{padding-right:64px;resize:none;min-height:96px}
+.mic{position:absolute;right:8px;bottom:8px;width:48px;height:48px;border-radius:50%;border:0;background:var(--pink);color:#fff;display:grid;place-items:center;cursor:pointer}
+.mic svg{width:26px;height:26px;fill:currentColor}
+.mic.hoert{animation:puls 1s ease-in-out infinite}
+@keyframes puls{50%{box-shadow:0 0 0 10px rgba(255,95,162,.35)}}
+.idea{background:var(--surface2);border-radius:12px;padding:10px 12px}
+textarea.field{font:inherit;font-weight:700}

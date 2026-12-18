@@ -4,5 +4,6 @@
   "claudeBefehl": "claude",
   "modell": "sonnet",
   "zuschneiden": true,
-  "maxProTag": 40
+  "maxProTag": 40,
+  "maxIdeenProTag": 40
 }

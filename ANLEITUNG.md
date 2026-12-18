@@ -78,6 +78,14 @@ Protokoll: `%LOCALAPPDATA%\pokemon-staerke\protokoll.txt`. Das Skript löscht ni
 3. Client-ID eintragen, **Speichern**, dann **Mit OneDrive verbinden** und mit dem Microsoft-Konto anmelden.
 4. Zum Startbildschirm hinzufügen (iPhone: Teilen → „Zum Home-Bildschirm“; Android: Menü → „App installieren“).
 
+## Ideen-Helfer
+
+Oben auf der Startseite **nach unten ziehen** (oder auf **Idee** tippen). Euer Kind schreibt oder diktiert eine Idee für die App (rosa Mikrofon im Eingabefeld). Der Laptop antwortet mit Claude Code in kurzen, kindgerechten Sätzen und hilft, die Idee klar zu machen. Ist sie fertig geplant, sagt der Helfer: „Hol jetzt Mama oder Papa“. Die Zusammenfassung steht dann im **Eltern-Bereich** unter „Ideen eures Kindes“ (★ = bereit zum Bauen).
+
+- Claude bekommt dabei keine Werkzeuge: Es kann am Laptop nichts lesen oder ausführen, nur antworten.
+- Höchstens `maxIdeenProTag` Antworten pro Tag (Standard 40).
+- Diktieren nutzt die Spracherkennung des Browsers. Klappt das nicht, das Mikrofon der Handy-Tastatur verwenden.
+
 ## Wo liegen die Daten?
 
 In OneDrive unter **Anwendungen / Pokemon Staerke**:

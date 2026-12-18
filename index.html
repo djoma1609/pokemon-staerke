@@ -18,9 +18,13 @@
 <body>
 <div class="sky" id="sky" aria-hidden="true"></div>
 
+<div class="pullhint" id="pullHint" aria-hidden="true">↓ Nach unten ziehen für den Ideen-Helfer</div>
 <header class="top">
   <h1>Die Stärke der <span>Pokémon</span></h1>
-  <button class="chip" id="syncChip" type="button" aria-live="polite">Nur auf diesem Gerät</button>
+  <div class="topbtns">
+    <button class="chip" id="syncChip" type="button" aria-live="polite">Nur auf diesem Gerät</button>
+    <button class="chip idee" id="ideaBtn" type="button" aria-label="Ideen-Helfer öffnen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2zm-3 18h6v1a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1z"/></svg>Idee</button>
+  </div>
 </header>
 
 <main class="wrap">
@@ -103,6 +107,20 @@
 
 <dialog id="cardDlg" aria-labelledby="dlgTitle"><div class="sheet" id="cardSheet"></div></dialog>
 
+<dialog id="ideaDlg" aria-labelledby="ideaH">
+  <div class="sheet ideasheet">
+    <div class="row"><h2 id="ideaH">Ideen-Helfer</h2><button class="btn ghostbtn small" type="button" id="ideaClose">Schließen</button></div>
+    <div class="chips" id="ideaChips" role="group" aria-label="Meine Ideen"></div>
+    <div class="ideaLog" id="ideaLog" aria-live="polite"></div>
+    <div class="ideafeld">
+      <textarea class="field" id="ideaText" rows="3" maxlength="1000" placeholder="Meine Idee: …" aria-label="Deine Idee"></textarea>
+      <button class="mic" id="ideaMic" type="button" aria-label="Idee diktieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11z"/></svg></button>
+    </div>
+    <p class="hint" id="ideaHint" hidden></p>
+    <button class="btn big" type="button" id="ideaSend">Abschicken</button>
+  </div>
+</dialog>
+
 <dialog id="parentDlg" aria-labelledby="parH">
   <div class="sheet">
     <h2 id="parH">Eltern-Bereich</h2>
@@ -126,6 +144,11 @@
           <button class="btn alt" type="button" id="odSync" hidden>Jetzt sichern</button>
           <button class="btn ghostbtn" type="button" id="odLogout" hidden>Abmelden</button>
         </div>
+      </div>
+      <div class="box">
+        <h3>Ideen eures Kindes</h3>
+        <p class="hint">Besprochen mit dem Ideen-Helfer am Laptop. ★ = fertig geplant und bereit zum Bauen.</p>
+        <div id="parIdeas" class="col"></div>
       </div>
       <div class="box">
         <h3>Sammlung</h3>

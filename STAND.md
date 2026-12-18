@@ -45,6 +45,8 @@ Letzte Aktualisierung: 17.12.2026
 | 18.12. | Zustand im Kartenblatt selbst einstellbar (1–10), Claudes Note bleibt gemerkt | Note bestimmt den Wert stark; Foto-Einschätzung ist grob | – |
 | 18.12. | „Karte löschen“ in einem eingeklappten Bereich ganz unten, zweiter Tipp nötig | Nicht versehentlich neben „Schließen“ tippen | – |
 | 18.12. | Knopf „Bewerten“ statt „Ab zum Laptop!“ | Wunsch des Nutzers | – |
+| 18.12. | Ideen-Helfer: oben nach unten wischen (wie Verträge) oder Knopf „Idee“; Kind schreibt oder diktiert (Mikrofon im Feld, Spracherkennung des Browsers); Laptop antwortet mit Claude Code ohne Werkzeuge in leerem Ordner; ist die Idee fertig, soll das Kind Mama oder Papa holen; Zusammenfassung im Eltern-Bereich | Kind soll eigene Ideen entwickeln, umsetzen bleibt bei den Eltern | Kind ändert Code selbst |
+| 18.12. | Altersangabe aus dem Bewertungsauftrag entfernt („Grundschulkind“) | Regel 2: keine Angaben zum Kind; Repository ist öffentlich (ältere Versionen enthalten sie noch) | Verlauf umschreiben |
 | 17.12. | Laptop-Skript löscht nie, Tageslimit 40, nie zwei Läufe gleichzeitig | Hub-Regeln, Abo-Kontingent schonen | – |
 | 17.12. | Weiterarbeit am Windows-PC im Projektordner, Bearbeiten ohne Nachfrage, Push nur mit Nachfrage | Wunsch des Nutzers; Cloud-Sitzung kann Windows-PCs nicht nutzen | – |
 

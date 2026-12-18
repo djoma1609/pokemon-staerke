@@ -4,7 +4,7 @@
    Bewertet wird am Laptop (laptop/bewerten.ps1 mit Claude Code), nicht im Browser. */
 
 const CFG = Object.assign({ msClientId: "", msTenant: "consumers" }, window.APP_CONFIG || {});
-const LS = { cards: "sdp.cards", deleted: "sdp.deleted", dirty: "sdp.dirty", pending: "sdp.pending", pendDel: "sdp.pendDel", client: "sdp.msClientId", err: "sdp.lastErr" };
+const LS = { cards: "sdp.cards", deleted: "sdp.deleted", dirty: "sdp.dirty", pending: "sdp.pending", pendDel: "sdp.pendDel", client: "sdp.msClientId", err: "sdp.lastErr", ideen: "sdp.ideen" };
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const $ = (s) => document.querySelector(s);
@@ -49,8 +49,9 @@ const idb = (() => {
 /* ---------- Sammlung ---------- */
 let cards = lsGet(LS.cards, {});
 let deleted = lsGet(LS.deleted, {});
+let ideen = lsGet(LS.ideen, {}); // Ideen des Kindes für die App, Gespräch mit dem Ideen-Helfer am Laptop
 function persist(dirty) {
-  lsSet(LS.cards, cards); lsSet(LS.deleted, deleted);
+  lsSet(LS.cards, cards); lsSet(LS.deleted, deleted); lsSet(LS.ideen, ideen);
   if (dirty) { lsSet(LS.dirty, true); scheduleSync(); }
   renderAlbum();
 }
@@ -256,6 +257,10 @@ function merge(remote) {
     if (!mine || (c.geaendert || 0) > (mine.geaendert || 0)) cards[id] = c;
   }
   for (const id of Object.keys(cards)) if (deleted[id] >= (cards[id].geaendert || 0)) delete cards[id];
+  for (const [id, i] of Object.entries(remote.ideen || {})) {
+    if (!i || typeof i !== "object" || !Array.isArray(i.verlauf)) continue;
+    if (!ideen[id] || (i.geaendert || 0) > (ideen[id].geaendert || 0)) ideen[id] = i;
+  }
 }
 function csv() {
   const esc = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
@@ -302,7 +307,7 @@ async function sync() {
     let dels = lsGet(LS.pendDel, []);
     for (const name of dels.slice()) { await driveDelete(name); dels = dels.filter((x) => x !== name); lsSet(LS.pendDel, dels); }
     await checkLaptop();
-    const text = JSON.stringify({ version: 1, cards, deleted });
+    const text = JSON.stringify({ version: 1, cards, deleted, ideen });
     if (text !== remoteText) {
       await driveUpload("sammlung.json", text, "application/json");
       await driveUpload("sammlung.csv", csv(), "text/csv");
@@ -314,10 +319,31 @@ async function sync() {
 }
 let laptop = null; // letzter Stand aus laptop-status.json
 const waitingIds = () => Object.keys(cards).filter((id) => cards[id].status === "wartet");
+const waitingIdeas = () => Object.keys(ideen).filter((id) => ideen[id].status === "wartet");
 async function checkLaptop() {
   const pend = lsGet(LS.pending, []);
   const ids = waitingIds().filter((id) => !pend.some((p) => p.key === "m:" + id));
-  if (!ids.length) return;
+  const iids = waitingIdeas().filter((id) => !pend.some((p) => p.key === "m:" + id));
+  if (!ids.length && !iids.length) return;
+  for (const id of iids) {
+    const blob = await driveDownload("ergebnisse/" + id + ".json");
+    if (!blob) continue;
+    let r; try { r = JSON.parse(await blob.text()); } catch (e) { continue; }
+    const i = ideen[id];
+    if (!r || !i || Number(r.versuch) !== i.versuch) continue;
+    const n = Object.assign({}, i, { geaendert: Date.now() });
+    if (r.status === "fertig" && r.idee && str(r.idee.antwort)) {
+      n.verlauf = i.verlauf.concat([{ von: "helfer", text: str(r.idee.antwort, 800), zeit: Date.now() }]);
+      n.status = "bereit"; n.fertig = r.idee.fertig === true; n.neu = true;
+      if (str(r.idee.titel)) n.titel = str(r.idee.titel, 60);
+      if (str(r.idee.zusammenfassung)) n.zusammenfassung = str(r.idee.zusammenfassung, 1200);
+      delete n.fehler;
+    } else {
+      n.status = "fehler"; n.fehler = str(r.fehler, 200) || "Das hat nicht geklappt. Schick deine Nachricht gleich noch einmal.";
+    }
+    ideen[id] = n;
+  }
+  if (iids.length) renderIdea();
   for (const id of ids) {
     const blob = await driveDownload("ergebnisse/" + id + ".json");
     if (!blob) continue;
@@ -345,8 +371,8 @@ let tick = 0;
 setInterval(() => {
   tick++;
   if (document.hidden || !auth.account || syncing) return;
-  const ids = waitingIds(); if (!ids.length) return;
-  const fresh = ids.some((id) => Date.now() - (cards[id].geaendert || 0) < 3600e3);
+  const ids = waitingIds(), iids = waitingIdeas(); if (!ids.length && !iids.length) return;
+  const fresh = ids.some((id) => Date.now() - (cards[id].geaendert || 0) < 3600e3) || iids.some((id) => Date.now() - (ideen[id].geaendert || 0) < 3600e3);
   if (fresh || tick % 6 === 0) sync();
 }, 20000);
 window.addEventListener("online", scheduleSync);
@@ -631,6 +657,7 @@ function renderParents() {
   $("#odLogin").hidden = on || !auth.pca; $("#odSync").hidden = $("#odLogout").hidden = !on;
   $("#lastErr").textContent = lsGet(LS.err, "") ? "Letzte Fehlermeldung: " + lsGet(LS.err, "") : "";
   $("#csvLink").href = URL.createObjectURL(new Blob([csv()], { type: "text/csv" }));
+  renderParentIdeas();
 }
 function openParents() {
   const a = 6 + Math.floor(Math.random() * 4), b = 6 + Math.floor(Math.random() * 4);
@@ -658,6 +685,100 @@ $("#setupBtn").addEventListener("click", openParents);
 $("#syncChip").addEventListener("click", () => { if (auth.account && syncState !== "login") sync(); else openParents(); });
 $("#navScan").addEventListener("click", openScan);
 $("#navAlbum").addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+
+/* ---------- Ideen-Helfer: nach unten wischen, Idee schreiben oder diktieren ----------
+   Der Laptop beantwortet die Nachrichten mit Claude Code (ohne Werkzeuge). Ist die Idee fertig,
+   holt das Kind Mama oder Papa; die Zusammenfassung steht im Eltern-Bereich. */
+const ideaDlg = $("#ideaDlg");
+let ideaId = "";
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function ideaList() { return Object.entries(ideen).sort((a, b) => (b[1].geaendert || 0) - (a[1].geaendert || 0)); }
+function renderIdea() {
+  if (!ideaDlg.open) return;
+  const i = ideen[ideaId];
+  const chips = ideaList().slice(0, 8).map(([id, x]) => h("button", { class: "chip" + (id === ideaId ? " on" : "") + (x.neu ? " neu" : ""), type: "button", text: (x.fertig ? "★ " : "") + (x.titel || "Idee"), onclick: () => { ideaId = id; renderIdea(); } }));
+  $("#ideaChips").replaceChildren(h("button", { class: "chip alt", type: "button", text: "+ Neue Idee", onclick: () => { ideaId = ""; renderIdea(); $("#ideaText").focus(); } }), ...chips);
+  const log = $("#ideaLog");
+  const bubbles = [h("div", { class: "bubble helfer", text: "Hallo! Ich bin dein Ideen-Helfer. Hast du eine Idee, wie die App noch cooler wird? Schreib sie hier rein oder tipp auf das Mikrofon und sag sie mir." })];
+  if (i) {
+    for (const m of i.verlauf) bubbles.push(h("div", { class: "bubble " + (m.von === "kind" ? "kind" : "helfer"), text: m.text }));
+    if (i.status === "wartet") bubbles.push(h("div", { class: "bubble helfer denkt", text: auth.account ? "Ich denke nach … (das dauert eine kleine Weile)" : "Erst muss Mama oder Papa OneDrive verbinden." }));
+    if (i.status === "fehler") bubbles.push(h("div", { class: "bubble helfer fehler", text: i.fehler }));
+    if (i.fertig && i.status !== "wartet") bubbles.push(h("div", { class: "bubble papa", text: "Super Plan! Hol jetzt Mama oder Papa – dann baut ihr deine Idee zusammen. 🛠️" }));
+    if (i.neu) { i.neu = false; lsSet(LS.ideen, ideen); }
+  }
+  log.replaceChildren(...bubbles);
+  log.scrollTop = log.scrollHeight;
+  $("#ideaSend").disabled = !!(i && i.status === "wartet");
+}
+function openIdea() {
+  if (!ideaDlg.open) ideaDlg.showModal();
+  const last = ideaList()[0];
+  ideaId = last && !last[1].fertig ? last[0] : "";
+  renderIdea();
+}
+async function sendIdea() {
+  const t = str($("#ideaText").value, 1000);
+  if (!t) { $("#ideaText").focus(); return; }
+  stopMic();
+  const id = ideaId || "i" + newId();
+  const old = ideen[id] || { id, titel: "", verlauf: [], erstellt: Date.now(), versuch: 0 };
+  if (old.status === "wartet") return;
+  const n = Object.assign({}, old, { status: "wartet", versuch: (old.versuch || 0) + 1, geaendert: Date.now(), verlauf: old.verlauf.concat([{ von: "kind", text: t, zeit: Date.now() }]) });
+  delete n.fehler;
+  const job = { typ: "idee", id, versuch: n.versuch, verlauf: n.verlauf.slice(-20).map((m) => ({ von: m.von, text: m.text })) };
+  try {
+    await idb.set("m:" + id, new Blob([JSON.stringify(job)], { type: "application/json" }));
+    const pend = lsGet(LS.pending, []).filter((p) => p.key !== "m:" + id);
+    pend.push({ key: "m:" + id, name: "eingang/" + id + ".json", type: "application/json" });
+    lsSet(LS.pending, pend);
+    ideen[id] = n; ideaId = id; $("#ideaText").value = ""; persist(true); renderIdea();
+  } catch (e) { noteErr("Idee", e); }
+}
+// Diktieren: Spracherkennung des Browsers, sonst das Mikrofon der Handy-Tastatur
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function stopMic() { if (rec) { try { rec.stop(); } catch (e) {} } }
+$("#ideaMic").addEventListener("click", () => {
+  const ta = $("#ideaText"), mic = $("#ideaMic");
+  if (rec) { stopMic(); return; }
+  if (!SR) { ta.focus(); $("#ideaHint").textContent = "Tipp auf der Tastatur auf das Mikrofon 🎤 und sprich."; $("#ideaHint").hidden = false; return; }
+  const start = ta.value ? ta.value.trim() + " " : "";
+  rec = new SR(); rec.lang = "de-DE"; rec.interimResults = true; rec.continuous = false;
+  rec.onresult = (e) => { let s = ""; for (const r of e.results) s += r[0].transcript; ta.value = start + s; };
+  rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { $("#ideaHint").textContent = "Das Mikrofon ist nicht erlaubt. Tipp auf der Tastatur auf das Mikrofon 🎤."; $("#ideaHint").hidden = false; } };
+  rec.onend = () => { rec = null; mic.classList.remove("hoert"); mic.setAttribute("aria-label", "Idee diktieren"); };
+  mic.classList.add("hoert"); mic.setAttribute("aria-label", "Zuhören beenden"); $("#ideaHint").hidden = true;
+  try { rec.start(); } catch (e) { rec = null; mic.classList.remove("hoert"); }
+});
+$("#ideaSend").addEventListener("click", sendIdea);
+$("#ideaClose").addEventListener("click", () => { stopMic(); ideaDlg.close(); });
+ideaDlg.addEventListener("close", stopMic);
+$("#ideaBtn").addEventListener("click", openIdea);
+// Wie bei Verträge: oben auf der Startseite nach unten wischen öffnet den Ideen-Helfer
+(() => {
+  let y0 = null;
+  document.addEventListener("touchstart", (e) => { y0 = (window.scrollY <= 0 && !document.querySelector("dialog[open]")) ? e.touches[0].clientY : null; }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (y0 == null) return;
+    const dy = e.touches[0].clientY - y0;
+    $("#pullHint").style.transform = "translateY(" + Math.min(70, Math.max(0, dy / 2)) + "px)";
+    $("#pullHint").classList.toggle("bereit", dy > 110);
+  }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    if (y0 == null) return;
+    const dy = e.changedTouches[0].clientY - y0; y0 = null;
+    $("#pullHint").style.transform = ""; $("#pullHint").classList.remove("bereit");
+    if (dy > 110) openIdea();
+  }, { passive: true });
+})();
+function renderParentIdeas() {
+  const list = ideaList();
+  $("#parIdeas").replaceChildren(...(list.length ? list.map(([, x]) => h("div", { class: "idea" },
+    h("b", { text: (x.fertig ? "★ " : "") + (x.titel || "Idee ohne Namen") }),
+    h("p", { class: "hint", text: x.zusammenfassung || (x.verlauf.find((m) => m.von === "kind") || {}).text || "" }),
+    h("small", { class: "hint", text: new Date(x.geaendert || 0).toLocaleDateString("de-DE") + " · " + x.verlauf.length + " Nachrichten" + (x.fertig ? " · bereit zum Bauen" : "") }))) : [h("p", { class: "hint", text: "Noch keine Ideen." })]));
+}
 
 /* ---------- Deko: schwebende Karten und Konfetti ---------- */
 const SYMBOLS = [

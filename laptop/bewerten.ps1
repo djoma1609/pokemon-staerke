@@ -27,7 +27,7 @@ $Utf8 = New-Object System.Text.UTF8Encoding($false)
 # ---------- Einstellungen ----------
 $skriptOrdner = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $Einstellungen) { $Einstellungen = Join-Path $skriptOrdner 'einstellungen.json' }
-$cfg = [ordered]@{ appName = 'Pokemon Staerke'; appOrdner = ''; claudeBefehl = 'claude'; modell = 'sonnet'; zuschneiden = $true; maxProTag = 40 }
+$cfg = [ordered]@{ appName = 'Pokemon Staerke'; appOrdner = ''; claudeBefehl = 'claude'; modell = 'sonnet'; zuschneiden = $true; maxProTag = 40; maxIdeenProTag = 40 }
 if (Test-Path -LiteralPath $Einstellungen) {
   $eigene = [IO.File]::ReadAllText($Einstellungen, $Utf8) | ConvertFrom-Json
   foreach ($p in $eigene.PSObject.Properties) { $cfg[$p.Name] = $p.Value }
@@ -92,8 +92,8 @@ function SchreibStatus([string]$zustand, [string]$hinweis, [int]$heute) {
 # ---------- Tageszähler ----------
 $zaehlerDatei = Join-Path $lokal 'zaehler.json'
 $heuteTag = Get-Date -Format 'yyyy-MM-dd'
-$zaehler = @{ tag = $heuteTag; anzahl = 0 }
-if (Test-Path $zaehlerDatei) { try { $z = LiesJson $zaehlerDatei; if ($z.tag -eq $heuteTag) { $zaehler.anzahl = [int]$z.anzahl } } catch {} }
+$zaehler = @{ tag = $heuteTag; anzahl = 0; ideen = 0 }
+if (Test-Path $zaehlerDatei) { try { $z = LiesJson $zaehlerDatei; if ($z.tag -eq $heuteTag) { $zaehler.anzahl = [int]$z.anzahl; $zaehler.ideen = [int]$z.ideen } } catch {} }
 
 # ---------- Claude ----------
 $LEVEL = @('niedrig', 'mittel', 'hoch')
@@ -104,7 +104,7 @@ Aufgaben:
 2. uebersetzung: Übersetze Fähigkeiten, Attacken und Kartentext knapp ins Deutsche, eine Zeile pro Attacke. Ist die Karte schon deutsch, fasse den Text kurz zusammen.
 3. zustand: Bewerte streng und ehrlich nur, was sichtbar ist: zentrierung, ecken, kanten, oberflaeche jeweils 1 (sehr schlecht) bis 10 (perfekt), dazu die Gesamtnote note von 1 bis 10. Ohne Rückseitenfoto und bei unscharfen oder spiegelnden Fotos sei vorsichtig und setze foto_ok auf false.
 4. wert: Üblicher Marktpreis in Euro für ein ungegradetes Exemplar in Near Mint (europäischer Markt, Cardmarket-Niveau) als Spanne von/bis. Wenn du Karte oder Preis nicht sicher kennst, wähle eine breite Spanne und sicherheit "niedrig". Erfinde keine Genauigkeit.
-Schreibe zustand.hinweis und wert.begruendung in ein bis zwei kurzen deutschen Sätzen, die ein neunjähriges Kind versteht.
+Schreibe zustand.hinweis und wert.begruendung in ein bis zwei kurzen deutschen Sätzen, die ein Grundschulkind versteht.
 Ist auf dem Bild keine Pokémon-Karte, setze ist_karte auf false und fülle den Rest mit leeren Werten.
 Antworte nur mit einem einzigen JSON-Objekt, ohne weiteren Text und ohne Codeblock, mit genau diesen Feldern: ist_karte, name, name_de, name_en, sprache, set, set_en, nummer, jahr, seltenheit, variante, kartenart, typ, kp, uebersetzung, zustand{note, zentrierung, ecken, kanten, oberflaeche, hinweis, foto_ok}, wert{von, bis, sicherheit, begruendung}, erkennung_sicherheit (niedrig, mittel oder hoch), karte_im_bild{links, oben, rechts, unten}, drehung.
 karte_im_bild: Wo liegt die Karte auf Bild 1? Ränder der Karte in Prozent der Bildbreite (links, rechts) und Bildhöhe (oben, unten), jeweils 0 bis 100, gemessen von der linken bzw. oberen Bildkante. drehung: Um wie viel Grad muss Bild 1 im Uhrzeigersinn gedreht werden, damit die Karte aufrecht steht (0, 90, 180 oder 270)?
@@ -154,6 +154,59 @@ function FrageClaude([string]$claude, [string[]]$bilder) {
   $a = $text.IndexOf('{'); $e = $text.LastIndexOf('}')
   if ($a -lt 0 -or $e -le $a) { throw [Exception]::new('Antwort von Claude war kein JSON') }
   return $text.Substring($a, $e - $a + 1) | ConvertFrom-Json
+}
+
+# ---------- Ideen-Helfer für das Kind ----------
+$IDEE_PROMPT = @'
+Du bist der freundliche Ideen-Helfer in der Kinder-App „Die Stärke der Pokémon“. In der App fotografiert ein Kind seine Pokémon-Karten; der Laptop bewertet Zustand und Sammelwert, und die Karten landen in einem Album.
+Ein Grundschulkind schreibt dir Ideen, wie die App besser oder lustiger werden könnte. Hilf ihm, die Idee Schritt für Schritt klar zu machen.
+Regeln:
+- Antworte auf Deutsch, kurz (höchstens vier kurze Sätze), freundlich und ermutigend, mit einfachen Wörtern. Duze das Kind.
+- Stelle pro Antwort höchstens zwei kleine Fragen, zum Beispiel: Wo in der App soll das sein? Wie soll es aussehen? Was passiert, wenn man darauf tippt? Für wen ist das?
+- Frage nie nach Namen, Adresse, Schule, Alter, Passwörtern oder Fotos von Menschen. Erzählt das Kind so etwas, geh nicht darauf ein.
+- Geht es um etwas Unpassendes, Gefährliches oder hat das Kind Sorgen, antworte freundlich, dass es das am besten mit Mama oder Papa bespricht.
+- Du kannst die App nicht selbst ändern. Du hilfst nur beim Planen.
+- Wenn klar ist, was gebaut werden soll, wo es in der App ist und wie es aussieht, setze fertig auf true. Lobe das Kind, erkläre in einem einfachen Satz, was man dafür bauen würde (zum Beispiel: „Wir bauen einen neuen Knopf, der beim Antippen Konfetti regnen lässt.“), und sag ihm, dass es jetzt Mama oder Papa holen soll, damit ihr die Idee zusammen baut.
+- Sonst ist fertig false.
+Antworte nur mit einem einzigen JSON-Objekt, ohne weiteren Text und ohne Codeblock, mit genau diesen Feldern:
+antwort (deine Antwort an das Kind), fertig (true oder false), titel (Name der Idee in höchstens fünf Wörtern), zusammenfassung (für die Eltern: zwei bis fünf Sätze, was genau gebaut werden soll, wo in der App und wie es aussehen soll).
+Bisheriges Gespräch (Kind = das Kind, Helfer = du):
+'@
+
+function FrageIdee([string]$claude, $verlauf) {
+  # Nur reden, keine Werkzeuge: Claude darf hier weder Dateien lesen noch etwas ausführen
+  $zeilen = @($verlauf | Select-Object -Last 20 | ForEach-Object {
+    $wer = if ($_.von -eq 'kind') { 'Kind' } else { 'Helfer' }
+    $wer + ': ' + (Txt $_.text 1000)
+  }) -join "`n"
+  $auftrag = $IDEE_PROMPT + "`n" + $zeilen
+  $argumente = @('-p', '--output-format', 'json', '--max-turns', '2', '--disallowedTools', 'Bash,Read,Edit,Write,MultiEdit,Glob,Grep,WebFetch,WebSearch,Task,NotebookEdit,TodoWrite')
+  if ($cfg.modell) { $argumente += @('--model', [string]$cfg.modell) }
+  $leer = Join-Path $lokal 'ideen-arbeitsordner'
+  if (-not (Test-Path $leer)) { New-Item -ItemType Directory -Path $leer | Out-Null }
+  $altIn = $OutputEncoding; $altOut = [Console]::OutputEncoding
+  $OutputEncoding = $Utf8; [Console]::OutputEncoding = $Utf8
+  try {
+    Push-Location $leer
+    $ausgabe = ($auftrag | & $claude @argumente 2>&1 | Out-String)
+    $code = $LASTEXITCODE
+  } finally { Pop-Location; $OutputEncoding = $altIn; [Console]::OutputEncoding = $altOut }
+  $a = $ausgabe.IndexOf('{'); $e = $ausgabe.LastIndexOf('}')
+  if ($a -lt 0 -or $e -le $a) { throw [Exception]::new("Claude Code antwortet nicht wie erwartet (Code $code)") }
+  $antwort = $ausgabe.Substring($a, $e - $a + 1) | ConvertFrom-Json
+  $text = [string]$antwort.result
+  if ($antwort.is_error -or $code -ne 0) {
+    if ($text -match 'limit|usage|rate') { throw [Exception]::new('SPAETER: Das Claude-Kontingent ist gerade ausgeschöpft') }
+    if ($text -match 'log ?in|auth|credential') { throw [Exception]::new('ANMELDUNG: Claude Code ist auf dem Laptop nicht angemeldet') }
+    throw [Exception]::new('Claude Code meldet einen Fehler')
+  }
+  $j = $null
+  try { $j = $text | ConvertFrom-Json } catch {
+    $a = $text.IndexOf('{'); $e = $text.LastIndexOf('}')
+    if ($a -ge 0 -and $e -gt $a) { try { $j = $text.Substring($a, $e - $a + 1) | ConvertFrom-Json } catch {} }
+  }
+  if (-not $j) { return [ordered]@{ antwort = (Txt $text 800); fertig = $false; titel = ''; zusammenfassung = '' } }
+  return [ordered]@{ antwort = (Txt $j.antwort 800); fertig = ($j.fertig -eq $true); titel = (Txt $j.titel 60); zusammenfassung = (Txt $j.zusammenfassung 1200) }
 }
 
 # ---------- Antwort prüfen (wie im Handy-Code) ----------
@@ -267,12 +320,34 @@ if (-not $claude) { Log 'Claude Code nicht gefunden.'; SchreibStatus 'fehler' 'A
 
 $hinweis = ''
 if ($auftraege.Count -gt 0) { SchreibStatus 'arbeitet' '' $zaehler.anzahl }
+$pause = $false
 foreach ($datei in $auftraege) {
-  if ($zaehler.anzahl -ge [int]$cfg.maxProTag) { $hinweis = 'Tageslimit erreicht – morgen geht es weiter.'; Log $hinweis; break }
+  if ($pause) { break }
   try { $auftrag = LiesJson $datei.FullName } catch { Log "Auftrag unlesbar, später erneut: $($datei.Name)"; continue }
   $id = Txt $auftrag.id 40
   if ($id -notmatch '^[A-Za-z0-9]+$' -or $datei.BaseName -ne $id) { Log "Auftrag mit ungültiger ID übersprungen: $($datei.Name)"; continue }
-  $versuch = [int](Zahl $auftrag.versuch 1 99 1)
+  $versuch = [int](Zahl $auftrag.versuch 1 999 1)
+
+  if ($auftrag.typ -eq 'idee') {
+    # Ideen des Kindes: nur ein Gespräch, keine Fotos
+    if ($zaehler.ideen -ge [int]$cfg.maxIdeenProTag) { $hinweis = 'Für heute sind genug Ideen besprochen – morgen geht es weiter.'; continue }
+    try {
+      $uhr = [Diagnostics.Stopwatch]::StartNew()
+      $idee = FrageIdee $claude @($auftrag.verlauf)
+      $zaehler.ideen++; SchreibJson $zaehlerDatei $zaehler
+      $ergebnis = [ordered]@{ id = $id; versuch = $versuch; status = 'fertig'; idee = $idee; bewertet = (Get-Date).ToUniversalTime().ToString('o') }
+      Log ("Idee beantwortet: $id  " + $(if ($idee.fertig) { 'fertig: ' + $idee.titel } else { 'Gespräch läuft' }) + "  ($([int]$uhr.Elapsed.TotalSeconds) s)")
+    } catch {
+      $m = $_.Exception.Message; Log "Fehler bei Idee ${id}: $m"
+      if ($m.StartsWith('ANMELDUNG') -or $m.StartsWith('SPAETER')) { $hinweis = $(if ($m.StartsWith('ANMELDUNG')) { 'Am Laptop muss sich jemand bei Claude anmelden.' } else { 'Claude macht gerade Pause, bald geht es weiter.' }); $pause = $true; continue }
+      $ergebnis = [ordered]@{ id = $id; versuch = $versuch; status = 'fehler'; fehler = 'Das hat nicht geklappt. Schick deine Nachricht gleich noch einmal.'; bewertet = (Get-Date).ToUniversalTime().ToString('o') }
+    }
+    SchreibJson (Join-Path $ergebnisse ($id + '.json')) $ergebnis
+    Move-Item -LiteralPath $datei.FullName -Destination (Join-Path $erledigt ($id + '_v' + $versuch + '.json')) -Force
+    continue
+  }
+
+  if ($zaehler.anzahl -ge [int]$cfg.maxProTag) { $hinweis = 'Tageslimit erreicht – morgen geht es weiter.'; continue }
   $vorne = Join-Path $app ([string]$auftrag.dateiV); $hinten = if ($auftrag.dateiH) { Join-Path $app ([string]$auftrag.dateiH) } else { $null }
   foreach ($p in @($vorne, $hinten)) { if ($p -and -not ([IO.Path]::GetFullPath($p)).StartsWith([IO.Path]::GetFullPath($fotos))) { $vorne = $null } }
   if (-not $vorne -or -not (Test-Path -LiteralPath $vorne) -or ($hinten -and -not (Test-Path -LiteralPath $hinten))) {
@@ -309,7 +384,7 @@ foreach ($datei in $auftraege) {
     } catch {
       $m = $_.Exception.Message
       Log "Fehler bei ${id}: $m"
-      if ($m.StartsWith('ANMELDUNG') -or $m.StartsWith('SPAETER')) { $hinweis = $(if ($m.StartsWith('ANMELDUNG')) { 'Am Laptop muss sich jemand bei Claude anmelden.' } else { 'Claude macht gerade Pause, bald geht es weiter.' }); break }
+      if ($m.StartsWith('ANMELDUNG') -or $m.StartsWith('SPAETER')) { $hinweis = $(if ($m.StartsWith('ANMELDUNG')) { 'Am Laptop muss sich jemand bei Claude anmelden.' } else { 'Claude macht gerade Pause, bald geht es weiter.' }); $pause = $true; continue }
       $kind = if ($m.StartsWith('ABGELEHNT')) { 'Dieses Foto konnte nicht bewertet werden. Versuch ein anderes Foto.' } else { 'Das hat nicht geklappt. Versuch es noch einmal.' }
       $ergebnis = [ordered]@{ id = $id; versuch = $versuch; status = 'fehler'; fehler = $kind; bewertet = (Get-Date).ToUniversalTime().ToString('o') }
     }
