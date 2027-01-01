@@ -14,6 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="uebergaenge.css">
 </head>
 <body>
 <div class="sky" id="sky" aria-hidden="true"></div>
@@ -67,7 +68,7 @@
   <button type="button" id="navAlbum" class="navbtn on">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h7v8H4zm9 0h7v5h-7zM4 13h7v8H4zm9-3h7v11h-7z"/></svg>Album
   </button>
-  <button type="button" id="navScan" class="scanbtn" aria-label="Neue Karte scannen">
+  <button type="button" id="navScan" class="scanbtn u-druck" aria-label="Neue Karte scannen">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3zm3 5.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z"/></svg>
     <span>Scannen</span>
   </button>
@@ -91,7 +92,7 @@
         <label class="btn ghostbtn"><input class="vh" type="file" id="fileFront" accept="image/*"><span>Foto aus der Galerie</span></label>
       </div>
       <div class="col" id="pickNext" hidden>
-        <button class="btn big" type="button" id="goBtn">Bewerten</button>
+        <button class="btn big u-druck" type="button" id="goBtn">Bewerten</button>
         <label class="btn alt" id="backLabel"><input class="vh" type="file" id="camBack" accept="image/*" capture="environment"><span>Rückseite auch fotografieren</span></label>
         <p class="hint" id="backHint">Mit der Rückseite wird die Zustands-Note genauer.</p>
       </div>
@@ -163,6 +164,7 @@
 
 <script src="config.js"></script>
 <script src="vendor/msal-browser.min.js"></script>
+<script src="uebergaenge.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

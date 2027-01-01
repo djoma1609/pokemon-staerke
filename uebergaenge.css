@@ -1,0 +1,79 @@
+/* Übergänge – gemeinsamer Baustein. Quelle: claude-hub/bausteine/uebergaenge (dort ändern, dann kopieren). */
+.u-nur { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.u-z { font-style: normal; display: inline-block; }
+.u-z::before { content: attr(data-z); white-space: pre; }
+
+/* 1 Leuchtende Ränder */
+.u-rand { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 90; pointer-events: none; -webkit-filter: blur(9px); filter: blur(9px); animation: u-ein .35s ease-out; transition: opacity .4s; }
+.u-rand.u-weg { opacity: 0; }
+.u-rand-ring { position: absolute; top: -4px; right: -4px; bottom: -4px; left: -4px; padding: 13px; border-radius: 46px; overflow: hidden;
+  -webkit-mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000); -webkit-mask-composite: xor; mask: linear-gradient(#000, #000) content-box exclude, linear-gradient(#000, #000); }
+.u-rand-farbe { position: absolute; top: 50%; left: 50%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax;
+  background: conic-gradient(#ff5fa2, #ffb347, #7ee0c3, #4aa8ff, #a06bff, #ff5fa2); animation: u-dreh 2.6s linear infinite; }
+
+/* 2 Bogen */
+.u-flug { position: fixed; left: 0; top: 0; z-index: 80; pointer-events: none; will-change: transform; }
+.u-flug-zeichen { font-size: 40px; line-height: 1; }
+
+/* 3 Stauchen und Dehnen */
+.u-druck { transition: transform .32s cubic-bezier(.3, 1.9, .5, 1); }
+.u-druck:active { transform: scale(1.03, .93); transition-duration: .08s; }
+
+/* 4 Wort */
+.u-wort { position: relative; display: inline-block; white-space: nowrap; }
+.u-wort .u-geht { position: absolute; }
+.u-wort .u-kommt { opacity: 0; }
+.u-wort.u-los .u-z { transition: transform .42s cubic-bezier(.3, .9, .3, 1), opacity .3s, -webkit-filter .3s, filter .3s; }
+.u-wort.u-los .u-kommt { opacity: 1; animation: u-scharf .4s ease-out; }
+.u-wort.u-los .u-geht { opacity: 0; -webkit-filter: blur(4px); filter: blur(4px); }
+
+/* 6 Dschinn */
+.u-geist { position: fixed !important; margin: 0 !important; max-width: none !important; max-height: none !important; overflow: hidden !important; z-index: 85; pointer-events: none; will-change: transform; animation: none !important; }
+
+/* 7 Symbolwechsel */
+.u-symbol { position: relative; }
+.u-symbol-alt { position: absolute !important; animation: u-symbol-weg .32s ease-in forwards; }
+.u-symbol-neu { animation: u-symbol-da .34s ease-out; }
+
+/* 8 Zählwerk */
+.u-zaehl { display: inline-flex; font-variant-numeric: tabular-nums; }
+.u-zelle { display: block; overflow: hidden; }
+.u-streifen { display: block; }
+.u-streifen .u-z { display: block; text-align: center; }
+.u-rollt { transition: transform .56s cubic-bezier(.25, .9, .3, 1); animation: u-rollt .56s linear; }
+
+/* 9 Lupe wird Suchfeld */
+.u-suche { position: relative; width: 48px; max-width: 100%; height: 48px; border-radius: 24px; transition: width .36s cubic-bezier(.3, 1, .4, 1); }
+.u-suche.offen { width: 100%; }
+.u-suche > input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; padding: 0 16px 0 46px; border-radius: 24px; opacity: 0; visibility: hidden; transition: opacity .2s; }
+.u-suche.offen > input { opacity: 1; visibility: visible; }
+.u-lupe { position: absolute; top: 0; left: 0; z-index: 1; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 24px; background: transparent; color: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.u-lupe svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; transition: transform .36s; }
+.u-suche.offen .u-lupe svg { transform: scale(.85) rotate(-12deg); }
+
+/* 10 Ring wird Häkchen */
+.u-ring { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.u-ring .u-bahn { opacity: .22; }
+.u-ring .u-bogen { stroke-dasharray: 57; stroke-dashoffset: 0; transform: rotate(-90deg); transform-origin: 12px 12px; }
+.u-ring .u-haken { stroke-dasharray: 14; stroke-dashoffset: 0; }
+.u-ring.laeuft { animation: u-dreh .9s linear infinite; }
+.u-ring.laeuft .u-bogen { stroke-dashoffset: 40; }
+.u-ring.laeuft .u-haken { opacity: 0; }
+.u-ring.fertig .u-bogen { animation: u-ring-zu .38s ease-out; }
+.u-ring.fertig .u-haken { animation: u-haken .3s ease-out .32s backwards; }
+
+@keyframes u-ein { from { opacity: 0; } }
+@keyframes u-dreh { to { transform: rotate(360deg); } }
+@keyframes u-scharf { from { opacity: 0; -webkit-filter: blur(4px); filter: blur(4px); } }
+@keyframes u-symbol-weg { to { opacity: 0; transform: scale(.4); -webkit-filter: blur(6px); filter: blur(6px); } }
+@keyframes u-symbol-da { from { opacity: 0; transform: scale(.4); -webkit-filter: blur(6px); filter: blur(6px); } }
+@keyframes u-rollt { 30% { -webkit-filter: blur(1.6px); filter: blur(1.6px); } 100% { -webkit-filter: none; filter: none; } }
+@keyframes u-ring-zu { from { stroke-dashoffset: 40; } }
+@keyframes u-haken { from { stroke-dashoffset: 14; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .u-rand, .u-rand-farbe, .u-ring *, .u-symbol-alt, .u-symbol-neu { animation: none !important; }
+  .u-druck, .u-druck:active, .u-suche, .u-suche > input, .u-lupe svg { transition: none; }
+  .u-druck:active { transform: none; }
+  .u-ring.laeuft { animation-duration: 2.4s; }
+}

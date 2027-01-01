@@ -190,3 +190,11 @@ dialog::backdrop{background:rgba(6,8,30,.75)}
 .ideafeld textarea{resize:none;min-height:96px}
 .idea{background:var(--surface2);border-radius:12px;padding:10px 12px}
 textarea.field{font:inherit;font-weight:700}
+
+/* Übergänge */
+.scanbtn:active{animation:none}
+.u-suche{margin-bottom:10px;border:2px solid var(--line);background:var(--surface)}
+.u-suche>input.field{border:0;background:transparent;min-height:0;padding:0 14px 0 46px}
+.u-suche:focus-within{border-color:var(--cyan)}
+.u-flug img{border-radius:12px;object-fit:cover}
+#syncChip .u-ring{width:18px;height:18px;vertical-align:-4px;margin-right:6px}

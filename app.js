@@ -11,6 +11,7 @@ if (typeof HTMLDialogElement !== "function") {
 
 const CFG = Object.assign({ msClientId: "", msTenant: "consumers" }, window.APP_CONFIG || {});
 const LS = { cards: "sdp.cards", deleted: "sdp.deleted", dirty: "sdp.dirty", pending: "sdp.pending", pendDel: "sdp.pendDel", client: "sdp.msClientId", err: "sdp.lastErr", ideen: "sdp.ideen" };
+const U = window.Uebergang;
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const $ = (s) => document.querySelector(s);
@@ -286,7 +287,12 @@ function setSync(state) {
     offline: ["Offline – sichert später", ""], login: ["OneDrive neu verbinden", "bad"], fehler: ["OneDrive-Fehler", "bad"],
   };
   const [text, cls] = map[state] || map.lokal;
-  chip.textContent = text; chip.className = "chip " + cls;
+  // Text und Ring getrennt: Der Ring dreht beim Sichern und wird beim Erfolg zum Haken
+  if (!chip.querySelector("span")) chip.replaceChildren(h("span", { text: chip.textContent }));
+  const ring = chip.querySelector(".u-ring"), art = state === "busy" ? "laeuft" : state === "ok" ? (ring ? (ring.classList.contains("laeuft") ? "fertig" : "still") : "still") : "";
+  if (ring) ring.remove();
+  if (art) chip.prepend(U.ring(art));
+  chip.className = "chip " + cls; U.wort(chip.querySelector("span"), text);
 }
 function scheduleSync() { clearTimeout(syncTimer); syncTimer = setTimeout(sync, 1200); }
 async function sync() {
@@ -402,19 +408,21 @@ function pendingTile(id, c) {
   const img = h("img", { alt: "" });
   thumbFor(id).then((u) => { if (u) img.src = u; });
   const err = c.status === "fehler";
-  return h("button", { class: "tile wait" + (err ? " oops" : ""), type: "button", onclick: () => openPending(id) },
+  return h("button", { class: "tile u-druck wait" + (err ? " oops" : ""), "data-id": id, type: "button", onclick: () => openPending(id) },
     h("span", { class: "in" }, img,
       h("b", { text: err ? "Hat nicht geklappt" : "Unterwegs …" }),
       h("span", { class: "sub", text: err ? "Tippe hier" : "Der Laptop bewertet sie" }),
       h("span", { class: "pill " + (err ? "bad" : "warn"), text: err ? "Fehler" : "Wartet" })));
 }
+let statsDa = false;
 function renderAlbum() {
   const all = Object.entries(cards).map(([id, c]) => ({ id, c }));
   const list = all.filter(({ c }) => isDone(c)), waiting = all.filter(({ c }) => !isDone(c));
   let count = 0, total = 0, top = null;
   for (const { c } of list) { const n = c.anzahl || 1; count += n; total += mid(c) * n; if (!top || mid(c) > mid(top)) top = c; }
-  $("#stCount").textContent = String(count);
-  $("#stValue").textContent = "ca. " + eur0.format(total);
+  // Beim ersten Zeichnen stehen die Zahlen sofort da, später rollen nur geänderte Ziffern
+  const zahl = (el, t) => { if (statsDa) U.zaehle(el, t); else el.textContent = t; };
+  zahl($("#stCount"), String(count)); zahl($("#stValue"), "ca. " + eur0.format(total)); statsDa = true;
   $("#stTop").textContent = top ? top.nameDe + " · " + valueText(top) : "Noch keine";
   const q = $("#q").value.trim().toLowerCase();
   let shown = q ? list.filter(({ c }) => [c.nameDe, c.name, c.nameEn, c.set, c.nummer, c.typ, c.seltenheit, c.variante, c.sprache].join(" ").toLowerCase().includes(q)) : list;
@@ -427,7 +435,7 @@ function renderAlbum() {
   $("#grid").replaceChildren(...(q ? [] : waiting).map(({ id, c }) => pendingTile(id, c)), ...shown.map(({ id, c }) => {
     const g = gradeOf(c.zustand.note), img = h("img", { alt: "", loading: "lazy" });
     thumbFor(id).then((u) => { if (u) img.src = u; });
-    return h("button", { class: "tile t" + tier(c), type: "button", onclick: () => openDetail(id) },
+    return h("button", { class: "tile u-druck t" + tier(c), "data-id": id, type: "button", onclick: () => openDetail(id) },
       h("span", { class: "in" }, img,
         h("b", { text: c.nameDe || "Unbekannte Karte" }),
         h("span", { class: "sub", text: [c.set, c.nummer].filter(Boolean).join(" · ") }),
@@ -445,14 +453,17 @@ function renderAlbum() {
   $("#setupBox").hidden = !authReady || !!auth.account;
 }
 $("#q").addEventListener("input", renderAlbum);
+U.suchfeld($("#q"), "Karte suchen");
 document.querySelectorAll("[data-sort]").forEach((b) => b.addEventListener("click", () => {
   sortBy = b.dataset.sort;
   document.querySelectorAll("[data-sort]").forEach((x) => x.classList.toggle("on", x === b));
-  renderAlbum();
+  renderAlbum(); U.nacheinander($("#grid").children, 45);
 }));
 
 /* ---------- Kartenblatt ---------- */
 const cardDlg = $("#cardDlg"), cardSheet = $("#cardSheet");
+let offeneKarte = "";
+U.dschinnFenster(cardDlg, () => document.querySelector(`#grid [data-id="${CSS.escape(offeneKarte)}"]`));   // beim Schließen in die Karte im Album
 const fillSheet = (...k) => cardSheet.replaceChildren(...k.flat().filter((x) => x != null && x !== false && x !== ""));
 function meter(label, n) {
   const fill = h("i", {}); fill.style.width = n * 10 + "%";
@@ -520,6 +531,7 @@ async function sendJob(id, c) {
   lsSet(LS.pending, pend);
 }
 function openPending(id) {
+  offeneKarte = id;
   const c = cards[id]; if (!c) return;
   const img = h("img", { alt: "Foto der Karte" });
   thumbFor(id).then((u) => { if (u) img.src = u; });
@@ -544,6 +556,7 @@ function openPending(id) {
 function openDetail(id) {
   if (!cards[id]) return;
   if (!isDone(cards[id])) { openPending(id); return; }
+  offeneKarte = id;
   const c = JSON.parse(JSON.stringify(cards[id]));
   const reveal = !!c.neu;
   if (reveal) { delete c.neu; const saved = JSON.parse(JSON.stringify(c)); saved.geaendert = Date.now(); cards[id] = saved; persist(true); }
@@ -552,13 +565,13 @@ function openDetail(id) {
   fullPhoto(id, "v").then((b) => { if (b) img.src = URL.createObjectURL(b); });
   const out = h("output", { text: String(c.anzahl || 1) });
   const err = h("p", { class: "err", hidden: true, role: "alert" });
-  const step = (d) => { c.anzahl = Math.max(1, Math.min(999, (c.anzahl || 1) + d)); out.textContent = String(c.anzahl); };
+  const step = (d) => { c.anzahl = Math.max(1, Math.min(999, (c.anzahl || 1) + d)); U.zaehle(out, c.anzahl); };
   // Zustand selbst einstellen: Die Note bestimmt den Wert stark mit. Claudes Note bleibt gemerkt.
   if (c.zustand.vonClaude == null) c.zustand.vonClaude = c.zustand.note;
   const zOut = h("output", {}), zInfo = h("p", { class: "hint" });
   const zShow = () => {
     const g = gradeOf(c.zustand.note);
-    zOut.textContent = c.zustand.note + "/10";
+    U.zaehle(zOut, c.zustand.note + "/10");
     zInfo.textContent = g.label + " · Wert damit: " + valueText(c) + (c.zustand.note !== c.zustand.vonClaude ? " · Claude meinte " + c.zustand.vonClaude + "/10" : "");
   };
   const zStep = (d) => { c.zustand.note = Math.max(1, Math.min(10, c.zustand.note + d)); zShow(); };
@@ -611,6 +624,7 @@ function renderShots() {
 function setBusy(on) {
   $("#stepPick").hidden = on; $("#stepBusy").hidden = !on; $("#scanClose").hidden = on;
   if (on) $("#busyImg").src = shots[0].url;
+  U.rand(on, scanDlg);
 }
 function openScan() {
   shots = []; setBusy(false); renderShots();
@@ -644,8 +658,13 @@ $("#goBtn").addEventListener("click", async () => {
     await sendJob(id, c);
     cards[id] = c; persist(true);
     await new Promise((r) => setTimeout(r, 1400)); // kurz die Scan-Animation zeigen
-    scanDlg.close();
+    const bild = $("#busyImg"), von = bild.getBoundingClientRect(), kachel = $(`#grid [data-id="${CSS.escape(id)}"]`);   // bei laufender Suche nicht zu sehen: dann kein Flug
+    scanDlg.close(); U.rand(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
+    if (kachel) {   // Die Karte fliegt im Bogen auf ihren Platz im Album. Gerechnet wird mit der Lage nach dem Hochscrollen.
+      const z = kachel.getBoundingClientRect();
+      U.bogen(bild, von, { left: z.left, width: z.width, top: Math.min(z.top + window.scrollY, window.innerHeight - 90), height: Math.min(z.height, 60) }, () => U.federn(kachel));
+    }
   } catch (e) {
     noteErr("Speichern", e); setBusy(false);
     scanErr("Speichern hat nicht geklappt. Vielleicht ist der Speicher des Geräts voll.");

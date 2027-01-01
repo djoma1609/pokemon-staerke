@@ -62,6 +62,7 @@ Letzte Aktualisierung: 17.12.2026
 - Nicht getestet: Zuschneiden unter Windows, Modell Sonnet, echte Preis-API.
 
 ## 5. Nächste Schritte
+- Übergänge (kurze Bewegungen) eingebaut, online seit 01.01.2027. Am iPhone noch ansehen.
 1. Handy: App öffnen, Eltern-Bereich → Mit OneDrive verbinden, eine Karte scannen (legt den App-Ordner an).
 2. Laptop: `bewerten.ps1 -Test`, dann `aufgabe-einrichten.ps1` (richtet den Wächter ein).
 3. Drei bis fünf Karten scannen und Erkennung, Note und Preis prüfen.
